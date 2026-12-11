@@ -13,6 +13,7 @@ const ADMIN_SECTION_LINKS = [
   { href: '/admin/referrals', label: 'Referrals' },
   { href: '/admin/transactions', label: 'Transactions' },
   { href: '/admin/reminders', label: 'Reminders' },
+  { href: '/admin/event-sessions', label: 'Event reset' },
   { href: '/admin/settings', label: 'Settings' },
 ];
 

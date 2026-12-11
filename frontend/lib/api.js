@@ -342,6 +342,28 @@ export function adminFetchSummaryReport(adminToken) {
   });
 }
 
+export function adminFetchArchivedEventSessions(adminToken) {
+  return request('/api/admin/event-sessions', {
+    headers: buildAdminAuthorizationHeaders(adminToken),
+  });
+}
+
+export function adminResetCurrentEvent({ sessionLabel, confirmationText }, adminToken) {
+  return request('/api/admin/event-sessions/reset', {
+    method: 'POST',
+    headers: buildAdminAuthorizationHeaders(adminToken),
+    body: JSON.stringify({ sessionLabel, confirmationText }),
+  });
+}
+
+export function adminDownloadArchivedEventBookingsCsv(archiveSessionId, adminToken) {
+  return downloadAuthorizedCsvFile(
+    `/api/admin/event-sessions/${archiveSessionId}/bookings.csv`,
+    adminToken,
+    `event-${archiveSessionId}-bookings.csv`
+  );
+}
+
 export function adminFetchEventConfiguration(adminToken) {
   return request('/api/admin/configuration', {
     headers: buildAdminAuthorizationHeaders(adminToken),

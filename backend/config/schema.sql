@@ -1218,4 +1218,127 @@ CREATE INDEX IF NOT EXISTS idx_reconciliation_runs_started_at
 CREATE INDEX IF NOT EXISTS idx_reconciliation_runs_status
   ON reconciliation_runs (status);
 
+-- ---------------------------------------------------------------------
+-- Previous-event archive (used by the admin "start next event" reset)
+--   Archive tables keep the columns of their live source table but no
+--   primary key, unique or foreign key, so archived ids never collide with
+--   a future event and the archive survives its live parents being deleted.
+--   sweeps and treasury_ledger stay live: their order_id is detached on
+--   delete so treasury reconciliation keeps seeing collected funds.
+-- ---------------------------------------------------------------------
+
+CREATE SCHEMA IF NOT EXISTS archive;
+
+CREATE TABLE IF NOT EXISTS archive.event_sessions (
+  id             BIGSERIAL PRIMARY KEY,
+  session_label  TEXT NOT NULL UNIQUE,
+  archived_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  booking_count  INTEGER NOT NULL DEFAULT 0,
+  payment_count  INTEGER NOT NULL DEFAULT 0,
+
+  CONSTRAINT event_sessions_label_not_blank_chk CHECK (btrim(session_label) <> '')
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_sessions_archived_at
+  ON archive.event_sessions (archived_at DESC);
+
+-- shortcut: LIKE copies the columns present when this schema is applied. A
+-- column added to a live table later is not archived until it is added here.
+CREATE TABLE IF NOT EXISTS archive.bookings (LIKE public.bookings);
+CREATE TABLE IF NOT EXISTS archive.payments (LIKE public.payments);
+CREATE TABLE IF NOT EXISTS archive.orders (LIKE public.orders);
+CREATE TABLE IF NOT EXISTS archive.deposit_addresses (LIKE public.deposit_addresses);
+CREATE TABLE IF NOT EXISTS archive.deposits_observed (LIKE public.deposits_observed);
+CREATE TABLE IF NOT EXISTS archive.payment_webhooks (LIKE public.payment_webhooks);
+CREATE TABLE IF NOT EXISTS archive.payment_webhook_errors (LIKE public.payment_webhook_errors);
+CREATE TABLE IF NOT EXISTS archive.blockchain_transactions (LIKE public.blockchain_transactions);
+CREATE TABLE IF NOT EXISTS archive.blockchain_transaction_errors (LIKE public.blockchain_transaction_errors);
+CREATE TABLE IF NOT EXISTS archive.blockchain_transaction_webhooks (LIKE public.blockchain_transaction_webhooks);
+CREATE TABLE IF NOT EXISTS archive.azampesa (LIKE public.azampesa);
+CREATE TABLE IF NOT EXISTS archive.ticket_deliveries (LIKE public.ticket_deliveries);
+CREATE TABLE IF NOT EXISTS archive.reminder_deliveries (LIKE public.reminder_deliveries);
+CREATE TABLE IF NOT EXISTS archive.payment_receipts (LIKE public.payment_receipts);
+CREATE TABLE IF NOT EXISTS archive.offline_payment_receipts (LIKE public.offline_payment_receipts);
+CREATE TABLE IF NOT EXISTS archive.payment_review_flags (LIKE public.payment_review_flags);
+
+ALTER TABLE archive.bookings
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.payments
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.orders
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.deposit_addresses
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.deposits_observed
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.payment_webhooks
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.payment_webhook_errors
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.blockchain_transactions
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.blockchain_transaction_errors
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.blockchain_transaction_webhooks
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.azampesa
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.ticket_deliveries
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.reminder_deliveries
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.payment_receipts
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.offline_payment_receipts
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+ALTER TABLE archive.payment_review_flags
+  ADD COLUMN IF NOT EXISTS archive_session_id BIGINT
+    REFERENCES archive.event_sessions (id) ON DELETE CASCADE;
+
+CREATE INDEX IF NOT EXISTS idx_archive_bookings_session
+  ON archive.bookings (archive_session_id);
+CREATE INDEX IF NOT EXISTS idx_archive_payments_session
+  ON archive.payments (archive_session_id);
+
+ALTER TABLE sweeps ALTER COLUMN order_id DROP NOT NULL;
+ALTER TABLE sweeps DROP CONSTRAINT IF EXISTS sweeps_order_id_fkey;
+
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'sweeps_order_id_fkey'
+  ) THEN
+    ALTER TABLE sweeps
+      ADD CONSTRAINT sweeps_order_id_fkey
+      FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
+ALTER TABLE treasury_ledger ALTER COLUMN order_id DROP NOT NULL;
+ALTER TABLE treasury_ledger DROP CONSTRAINT IF EXISTS treasury_ledger_order_id_fkey;
+
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'treasury_ledger_order_id_fkey'
+  ) THEN
+    ALTER TABLE treasury_ledger
+      ADD CONSTRAINT treasury_ledger_order_id_fkey
+      FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
 COMMIT;

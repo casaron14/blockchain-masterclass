@@ -4,6 +4,7 @@ import adminConfigController from '../controller/adminConfigController.js';
 import adminPaymentReviewController from '../controller/adminPaymentReviewController.js';
 import adminReminderController from '../controller/adminReminderController.js';
 import adminTransactionController from '../controller/adminTransactionController.js';
+import eventSessionAdminController from '../controller/eventSessionAdminController.js';
 import offlinePaymentController from '../controller/offlinePaymentController.js';
 import referrerController from '../controller/referrerController.js';
 import requireAdminAccess from '../middleware/adminAuthMiddleware.js';
@@ -20,6 +21,22 @@ router.get('/report', adminController.fetchAdminSummaryReport);
 router.post(
   '/reminders/send',
   adminReminderController.sendManualAttendeeReminderBatchEndpoint
+);
+
+// Starting the next event archives every attendee row of the current event and
+// clears the live booking tables. Declared before /event-sessions/:id so the
+// literal "reset" segment is not parsed as an event session id.
+router.post('/event-sessions/reset', eventSessionAdminController.resetCurrentEventEndpoint);
+
+router.get(
+  '/event-sessions',
+  eventSessionAdminController.fetchEventSessionSummariesEndpoint
+);
+
+router.get(
+  '/event-sessions/:id/bookings.csv',
+  validatePositiveIntegerRouteParam('id'),
+  eventSessionAdminController.exportArchivedEventSessionBookingsAsCsvEndpoint
 );
 
 router.get('/configuration', adminConfigController.fetchAdminEventConfigurationEndpoint);
