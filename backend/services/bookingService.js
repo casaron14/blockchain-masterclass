@@ -4,6 +4,10 @@ import crypto from 'node:crypto';
 import { SEAT_HOLD_DURATION_MINUTES, OFFLINE_PAYMENT_REVIEW_HOLD_MINUTES } from './eventConfigService.js';
 
 import {
+  buildCurrentEventConfigurationSnapshotForNewBooking,
+} from './bookingEventConfigurationSnapshotService.js';
+
+import {
   assertBookingStatusTransitionAllowed,
   BookingStatusTransitionError,
 } from './bookingPaymentLifecycleRules.js';
@@ -92,6 +96,11 @@ export async function checkSeatAvailabilityBeforeBooking() {
 }
 
 export async function createBookingRecordWithActiveSeatHold(attendeeDetails) {
+  // Resolve before opening the transaction so the snapshot read does not hold
+  // the seat-capacity lock on a second connection.
+  const eventConfigurationSnapshot =
+    await buildCurrentEventConfigurationSnapshotForNewBooking();
+
   const client = await pool.connect();
 
   try {
@@ -122,8 +131,9 @@ export async function createBookingRecordWithActiveSeatHold(attendeeDetails) {
     const utmSourceValue = attendeeDetails.utm_source?.trim() || null;
 
     const result = await client.query(
-      `INSERT INTO bookings (ref, full_name, phone_number, email, utm_source)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO bookings
+         (ref, full_name, phone_number, email, utm_source, event_configuration_snapshot)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
       [
         bookingReferenceCode,
@@ -131,6 +141,7 @@ export async function createBookingRecordWithActiveSeatHold(attendeeDetails) {
         attendeeDetails.phone_number,
         attendeeDetails.email,
         utmSourceValue,
+        JSON.stringify(eventConfigurationSnapshot),
       ]
     );
 

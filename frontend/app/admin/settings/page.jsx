@@ -66,6 +66,7 @@ export default function AdminSettingsPage() {
           name: configuration.name,
           tagline: configuration.tagline,
           eventDate: configuration.event.date,
+          eventVenueName: configuration.event.venueName || '',
           eventLocation: configuration.event.location,
           priceLocalAmount: String(configuration.price.localAmount),
           priceCryptoAmount: String(configuration.price.cryptoAmount),
@@ -103,6 +104,7 @@ export default function AdminSettingsPage() {
       tagline: formValues.tagline,
       event: {
         date: formValues.eventDate,
+        venueName: formValues.eventVenueName,
         location: formValues.eventLocation,
       },
       price: {
@@ -267,6 +269,16 @@ export default function AdminSettingsPage() {
                       type="text"
                       value={formValues.eventDate}
                       onChange={(event) => updateFormField('eventDate', event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Venue name</span>
+                    <input
+                      type="text"
+                      value={formValues.eventVenueName}
+                      onChange={(event) =>
+                        updateFormField('eventVenueName', event.target.value)
+                      }
                     />
                   </label>
                   <label className="field">

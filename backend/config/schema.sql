@@ -109,6 +109,11 @@ CREATE TABLE IF NOT EXISTS bookings (
   -- the attendee did not arrive through a tracked link.
   utm_source      TEXT,
 
+  -- effective event configuration captured when the booking was created, so a
+  -- ticket re-downloaded after the admin changes the venue/date still shows
+  -- the event that was actually sold.
+  event_configuration_snapshot JSONB,
+
   -- an unpaid/unconfirmed booking is marked expired after the hold window
   -- (shared/eventConfig.js seatHoldMinutes, 60 by default), freeing its
   -- (never-confirmed) seat hold for someone else
@@ -123,6 +128,7 @@ CREATE TABLE IF NOT EXISTS bookings (
 -- add the columns to an existing deployment without dropping data
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS utm_source TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ticket_sent_at TIMESTAMPTZ;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS event_configuration_snapshot JSONB;
 
 -- The ticket-sent partial index was built on the legacy bookings.ticket_sent_at
 -- column. Delivery state lives in ticket_deliveries now, so the index is dropped

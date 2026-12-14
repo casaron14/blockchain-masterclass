@@ -5,6 +5,7 @@ import pool from '../config/db.js';
 
 import { generateTicketPdfBuffer } from '../services/ticketPdfService.js';
 import { buildTicketQrCodeUrl } from '../services/ticketQrCodeService.js';
+import { saveEventConfigurationOverrides } from '../services/eventConfigAdminService.js';
 import ticketController from '../controller/ticketController.js';
 
 import {
@@ -16,6 +17,7 @@ const { downloadTicketPdfEndpoint } = ticketController;
 
 async function resetDatabaseState() {
   await pool.query('TRUNCATE bookings CASCADE');
+  await pool.query('DELETE FROM event_config_overrides');
   await pool.query('UPDATE seat_capacity SET confirmed_count = 0 WHERE id = 1');
 }
 
@@ -131,7 +133,7 @@ test('generateTicketPdfBuffer omits the payment block when no payment summary is
 
   const drawnTicketText = readDrawnTextFromPdf(pdfBuffer);
   assert.ok(drawnTicketText.includes('BLOCKCHAINMASTERCLASS'));
-  assert.ok(drawnTicketText.includes('28/11/2026'));
+  assert.ok(drawnTicketText.includes('28thNovember2026'));
   assert.ok(drawnTicketText.includes('JengamustakabalikwaBlockchain'));
   assert.ok(drawnTicketText.includes('MizengoHall,DodomaHotel'));
   assert.ok(drawnTicketText.includes('Dodoma,Tanzania'));
@@ -139,6 +141,46 @@ test('generateTicketPdfBuffer omits the payment block when no payment summary is
   assert.ok(drawnTicketText.includes('+255621745217'));
   assert.ok(drawnTicketText.includes(confirmedBooking.ref.replace('-', '')));
   assert.ok(!drawnTicketText.includes('PAYMENT'));
+});
+
+test('generateTicketPdfBuffer prints the venue and date the admin configured', async () => {
+  await saveEventConfigurationOverrides({
+    event: {
+      date: '12th December 2026',
+      venueName: 'Mbeya Conference Centre',
+      location: 'Mbeya, Tanzania',
+    },
+  });
+
+  const confirmedBooking = await createConfirmedBooking();
+  const drawnTicketText = readDrawnTextFromPdf(
+    await generateTicketPdfBuffer(confirmedBooking)
+  );
+
+  assert.ok(drawnTicketText.includes('12thDecember2026'));
+  assert.ok(drawnTicketText.includes('MbeyaConferenceCentre'));
+  assert.ok(drawnTicketText.includes('Mbeya,Tanzania'));
+});
+
+test('a ticket keeps the venue it was sold with after the admin changes the event', async () => {
+  const confirmedBooking = await createConfirmedBooking();
+
+  await saveEventConfigurationOverrides({
+    event: {
+      date: '12th December 2026',
+      venueName: 'Mbeya Conference Centre',
+      location: 'Mbeya, Tanzania',
+    },
+  });
+
+  const drawnTicketText = readDrawnTextFromPdf(
+    await generateTicketPdfBuffer(confirmedBooking)
+  );
+
+  assert.ok(drawnTicketText.includes('28thNovember2026'));
+  assert.ok(drawnTicketText.includes('MizengoHall,DodomaHotel'));
+  assert.ok(drawnTicketText.includes('Dodoma,Tanzania'));
+  assert.ok(!drawnTicketText.includes('MbeyaConferenceCentre'));
 });
 
 test('generateTicketPdfBuffer prints the attendee name and ticket reference', async () => {

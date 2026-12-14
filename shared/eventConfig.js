@@ -13,8 +13,6 @@ export const EVENT_CONFIGURATIONS = [
     tagline: 'Book your seat for the Blockchain Masterclass event.',
     event: {
       date: '28th November 2026',
-      // DD/MM/YYYY form printed on the event pass. Keep it in sync with `date`.
-      ticketDateLabel: '28/11/2026',
       location: 'Dodoma, Tanzania',
       eventTime: '2:30 PM - 5:00 PM',
       venueName: 'Mizengo Hall, Dodoma Hotel',
@@ -82,7 +80,6 @@ const primaryEventConfiguration = fetchPrimaryEventConfiguration();
 export const EVENT_TITLE = primaryEventConfiguration.name;
 export const EVENT_TAGLINE = primaryEventConfiguration.tagline;
 export const EVENT_DATE_LABEL = primaryEventConfiguration.event.date;
-export const EVENT_TICKET_DATE_LABEL = primaryEventConfiguration.event.ticketDateLabel;
 export const EVENT_LOCATION = primaryEventConfiguration.event.location;
 export const EVENT_VENUE_NAME = primaryEventConfiguration.event.venueName;
 export const EVENT_MOTTO = primaryEventConfiguration.event.motto;

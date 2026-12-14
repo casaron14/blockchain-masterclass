@@ -53,6 +53,21 @@ test('saveEventConfigurationOverrides persists overrides visible to the effectiv
   assert.equal(effectiveConfiguration.price.cryptoAmount, 15);
 });
 
+test('saveEventConfigurationOverrides persists the venue name for the event', async () => {
+  const savedReport = await saveEventConfigurationOverrides({
+    event: {
+      venueName: 'Mbeya Conference Centre',
+      location: 'Mbeya, Tanzania',
+    },
+  });
+
+  assert.equal(savedReport.configuration.event.venueName, 'Mbeya Conference Centre');
+  assert.equal(savedReport.configuration.event.location, 'Mbeya, Tanzania');
+
+  const effectiveConfiguration = await fetchEffectiveEventConfiguration();
+  assert.equal(effectiveConfiguration.event.venueName, 'Mbeya Conference Centre');
+});
+
 test('saveEventConfigurationOverrides persists Lipa Namba payment details', async () => {
   const savedReport = await saveEventConfigurationOverrides({
     payment: {

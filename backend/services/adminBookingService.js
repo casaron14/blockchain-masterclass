@@ -26,6 +26,10 @@ import {
   fetchOfflinePaymentReceiptByBookingId,
 } from './offlinePaymentReceiptService.js';
 
+import {
+  buildCurrentEventConfigurationSnapshotForNewBooking,
+} from './bookingEventConfigurationSnapshotService.js';
+
 import { PAYMENT_METHOD_LIPANAMBA } from './eventConfigService.js';
 
 import { fetchOrderByBookingId, fetchDepositAddressByOrderId } from './orderService.js';
@@ -214,9 +218,13 @@ export async function createAdminBookingRecord(
     await checkSeatAvailabilityBeforeBooking();
   }
 
+  const eventConfigurationSnapshot =
+    await buildCurrentEventConfigurationSnapshotForNewBooking();
+
   const insertResult = await pool.query(
-    `INSERT INTO bookings (ref, full_name, phone_number, email, utm_source)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO bookings
+       (ref, full_name, phone_number, email, utm_source, event_configuration_snapshot)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING *`,
     [
       bookingReferenceCode,
@@ -224,6 +232,7 @@ export async function createAdminBookingRecord(
       attendeeDetails.phone_number,
       attendeeDetails.email,
       utmSourceValue,
+      JSON.stringify(eventConfigurationSnapshot),
     ]
   );
 

@@ -17,6 +17,7 @@ export const eventConfigOverrideJoiSchema = Joi.object({
   tagline: Joi.string().trim().max(200),
   event: Joi.object({
     date: Joi.string().trim().max(120),
+    venueName: Joi.string().trim().max(200),
     location: Joi.string().trim().max(200),
   }).unknown(false),
   price: Joi.object({

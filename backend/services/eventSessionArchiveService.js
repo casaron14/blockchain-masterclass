@@ -153,10 +153,24 @@ async function countLiveRows(databaseClient, tableName) {
 }
 
 async function copyLiveRowsIntoArchive(databaseClient, tableName, archiveSessionId) {
+  // The archive tables were created with LIKE, and then grew archive_session_id.
+  // Copying `SELECT *` assumes both tables keep the same column order, so a new
+  // live column silently broke the insert. Name the shared columns explicitly.
+  const liveColumnsResult = await databaseClient.query(
+    `SELECT column_name
+       FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = $1
+      ORDER BY ordinal_position`,
+    [tableName]
+  );
+  const quotedLiveColumnList = liveColumnsResult.rows
+    .map((columnRow) => `"${columnRow.column_name.replaceAll('"', '""')}"`)
+    .join(', ');
+
   const result = await databaseClient.query(
     `WITH archived_rows AS (
-       INSERT INTO archive.${tableName}
-       SELECT *, $1 FROM public.${tableName}
+       INSERT INTO archive.${tableName} (${quotedLiveColumnList}, archive_session_id)
+       SELECT ${quotedLiveColumnList}, $1 FROM public.${tableName}
        RETURNING 1
      )
      SELECT COUNT(*)::int AS archived_row_count FROM archived_rows`,

@@ -13,12 +13,24 @@ import { fetchBookingRecordByReferenceCode } from '../services/bookingService.js
 import { fetchPaymentRecordByBookingId } from '../services/paymentService.js';
 import { canAttendeeAccessTicketForBooking } from '../services/bookingPaymentLifecycleRules.js';
 import { generateTicketPdfBuffer } from '../services/ticketPdfService.js';
+import { resolveEventConfigurationForBookingRecord } from '../services/bookingEventConfigurationSnapshotService.js';
 import { fetchPaymentReceiptByBookingId } from '../services/paymentReceiptService.js';
 import { PRIMARY_EVENT_SLUG } from '../services/eventConfigService.js';
 import { bookingNotFoundResponse } from '../utils/responseHelpers.js';
 
 function ticketNotFoundResponse() {
   return { message: 'Ticket not found' };
+}
+
+// The download name follows the event the attendee bought. Only a-z, 0-9 and
+// dashes survive, so the value is safe inside the Content-Disposition header.
+function buildTicketDownloadFileSlug(eventName) {
+  const fileSlug = String(eventName)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  return fileSlug || PRIMARY_EVENT_SLUG;
 }
 
 // A confirmed seat and a confirmed payment are one state for the attendee. The
@@ -100,9 +112,15 @@ async function downloadTicketPdfEndpoint(req, res) {
         .json({ message: 'Ticket is only available for a confirmed, paid booking' });
     }
 
-    const pdfBuffer = await generateTicketPdfBuffer(bookingRecord);
+    const eventConfiguration =
+      await resolveEventConfigurationForBookingRecord(bookingRecord);
+    const pdfBuffer = await generateTicketPdfBuffer(
+      bookingRecord,
+      null,
+      eventConfiguration
+    );
 
-    const safeFilename = `${PRIMARY_EVENT_SLUG}-ticket-${bookingRecord.ref}.pdf`;
+    const safeFilename = `${buildTicketDownloadFileSlug(eventConfiguration.name)}-ticket-${bookingRecord.ref}.pdf`;
 
     res.set({
       'Content-Type': 'application/pdf',

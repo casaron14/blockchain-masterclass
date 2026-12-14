@@ -18,25 +18,13 @@ import {
   CONFIRMATION_EMAIL_ATTACHMENT_FILE_NAME,
   readConfirmationEmailAttachmentPdf,
 } from './confirmationEmailAttachmentService.js';
-import {
-  EVENT_BRAND_NAME,
-  EVENT_DATE_LABEL,
-  EVENT_LOCATION,
-  EVENT_TITLE,
-  EVENT_VENUE_NAME,
-  EVENT_WEBSITE_ADDRESS,
-  SUPPORT_PHONE_NUMBER,
-  TICKET_TYPE_LABEL,
-} from './eventConfigService.js';
+import { resolveEventConfigurationForBookingRecord } from './bookingEventConfigurationSnapshotService.js';
+import { TICKET_TYPE_LABEL } from './eventConfigService.js';
 import {
   InvalidAttendeeEmailAddressError,
   validateAttendeeEmailAddressForTicketDelivery,
 } from './attendeeEmailAddressValidator.js';
 import { logError, logWarning } from '../utils/applicationLogger.js';
-
-export const DEFAULT_EVENT_TITLE = EVENT_TITLE;
-export const DEFAULT_EVENT_DATE = EVENT_DATE_LABEL;
-export const DEFAULT_EVENT_LOCATION = EVENT_LOCATION;
 
 export const TICKET_EMAIL_DELIVERY_DISABLED_REASON = 'email_delivery_disabled';
 export const TICKET_EMAIL_ALREADY_SENT_REASON = 'ticket_already_sent';
@@ -65,13 +53,20 @@ export function isTicketEmailDeliveryEnabled() {
   return !['false', 'off', '0', 'no'].includes(configuredDeliveryFlag);
 }
 
-export function getEventDetails() {
+export function buildTicketEventDetailsFromConfiguration(eventConfiguration) {
+  const eventDetails = eventConfiguration?.event ?? {};
+
   return {
-    eventTitle: EVENT_TITLE,
-    eventDate: EVENT_DATE_LABEL,
-    eventLocation: `${EVENT_VENUE_NAME}, ${EVENT_LOCATION}`,
-    eventTimeLabel: process.env.EVENT_TIME_LABEL?.trim() || '',
+    eventTitle: eventConfiguration?.name ?? '',
+    eventDate: eventDetails.date ?? '',
+    eventLocation: [eventDetails.venueName, eventDetails.location]
+      .filter(Boolean)
+      .join(', '),
+    eventTimeLabel: process.env.EVENT_TIME_LABEL?.trim() || eventDetails.eventTime || '',
     ticketTypeLabel: TICKET_TYPE_LABEL,
+    brandName: eventDetails.brandName ?? '',
+    websiteAddress: eventDetails.websiteAddress ?? '',
+    contactPhoneNumber: eventConfiguration?.contact?.supportPhone ?? '',
   };
 }
 
@@ -84,16 +79,16 @@ function escapeHtmlTextForTicketEmail(htmlTextValue) {
     .replaceAll("'", '&#39;');
 }
 
-export function buildTicketEmailSubject(bookingRecord) {
-  return `Your ${EVENT_TITLE} ticket (EVT-${bookingRecord.ref})`;
+export function buildTicketEmailSubject(bookingRecord, eventConfiguration) {
+  return `Your ${eventConfiguration?.name ?? ''} ticket (EVT-${bookingRecord.ref})`;
 }
 
 export function resolveTicketSenderAddress() {
   return resolveOutboundEmailSenderIdentity().address;
 }
 
-export function buildTicketEmailHtml(bookingRecord) {
-  const eventDetails = getEventDetails();
+export function buildTicketEmailHtml(bookingRecord, eventConfiguration) {
+  const eventDetails = buildTicketEventDetailsFromConfiguration(eventConfiguration);
   const attendeeName = escapeHtmlTextForTicketEmail(bookingRecord.full_name);
   const eventTitle = escapeHtmlTextForTicketEmail(eventDetails.eventTitle);
   const eventDate = escapeHtmlTextForTicketEmail(eventDetails.eventDate);
@@ -101,9 +96,9 @@ export function buildTicketEmailHtml(bookingRecord) {
   const eventTimeLabel = escapeHtmlTextForTicketEmail(eventDetails.eventTimeLabel);
   const ticketTypeLabel = escapeHtmlTextForTicketEmail(eventDetails.ticketTypeLabel);
   const ticketCode = escapeHtmlTextForTicketEmail(`EVT-${bookingRecord.ref}`);
-  const brandName = escapeHtmlTextForTicketEmail(EVENT_BRAND_NAME);
-  const websiteAddress = escapeHtmlTextForTicketEmail(EVENT_WEBSITE_ADDRESS);
-  const contactPhoneNumber = escapeHtmlTextForTicketEmail(SUPPORT_PHONE_NUMBER);
+  const brandName = escapeHtmlTextForTicketEmail(eventDetails.brandName);
+  const websiteAddress = escapeHtmlTextForTicketEmail(eventDetails.websiteAddress);
+  const contactPhoneNumber = escapeHtmlTextForTicketEmail(eventDetails.contactPhoneNumber);
   const eventTimeTableRow = eventTimeLabel
     ? `<tr>
                   <td style="padding:10px 0;border-bottom:1px solid #444444;font-family:'Courier New',Courier,monospace;font-size:10px;letter-spacing:1px;color:#8A8A8A;">TIME</td>
@@ -178,8 +173,8 @@ export function buildTicketEmailHtml(bookingRecord) {
 </html>`;
 }
 
-export function buildTicketEmailText(bookingRecord) {
-  const eventDetails = getEventDetails();
+export function buildTicketEmailText(bookingRecord, eventConfiguration) {
+  const eventDetails = buildTicketEventDetailsFromConfiguration(eventConfiguration);
   const ticketCode = `EVT-${bookingRecord.ref}`;
 
   return [
@@ -197,9 +192,9 @@ export function buildTicketEmailText(bookingRecord) {
     '',
     `You can also download the ticket PDF from the booking lookup using reference ${bookingRecord.ref}.`,
     '',
-    EVENT_BRAND_NAME,
-    EVENT_WEBSITE_ADDRESS,
-    SUPPORT_PHONE_NUMBER,
+    eventDetails.brandName,
+    eventDetails.websiteAddress,
+    eventDetails.contactPhoneNumber,
   ].join('\n');
 }
 
@@ -227,10 +222,14 @@ export async function sendTicketEmailToAttendee(bookingRecord, options = {}) {
   const attendeeEmailAddress =
     validateAttendeeEmailAddressForTicketDelivery(bookingRecord);
 
+  const eventConfiguration =
+    await resolveEventConfigurationForBookingRecord(bookingRecord);
+
   // The emailed ticket is the same PDF the attendee can download from the
   // booking lookup: one generator, one design, one QR payload.
   const ticketPdfBuffer =
-    options.ticketPdfBuffer ?? (await generateTicketPdfBuffer(bookingRecord));
+    options.ticketPdfBuffer ??
+    (await generateTicketPdfBuffer(bookingRecord, null, eventConfiguration));
 
   const confirmationEmailAttachmentPdf =
     options.confirmationEmailAttachmentPdf ??
@@ -240,9 +239,9 @@ export async function sendTicketEmailToAttendee(bookingRecord, options = {}) {
   const outboundEmailMessage = {
     from: senderIdentity,
     to: attendeeEmailAddress,
-    subject: buildTicketEmailSubject(bookingRecord),
-    text: buildTicketEmailText(bookingRecord),
-    html: buildTicketEmailHtml(bookingRecord),
+    subject: buildTicketEmailSubject(bookingRecord, eventConfiguration),
+    text: buildTicketEmailText(bookingRecord, eventConfiguration),
+    html: buildTicketEmailHtml(bookingRecord, eventConfiguration),
     attachments: buildTicketEmailAttachments(
       ticketPdfBuffer,
       bookingRecord,
