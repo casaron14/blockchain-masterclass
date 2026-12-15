@@ -37,7 +37,7 @@
     "joi": "^18.3.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.4.0",
-    "nodemailer": "^10.2.1",
+    "nodemailer": "^10.6.6",
     "pdfkit": "^0.20.2",
     "pg": "^8.23.0",
     "qrcode": "^1.5.4"
