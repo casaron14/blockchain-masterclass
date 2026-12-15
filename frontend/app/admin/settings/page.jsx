@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   adminFetchEventConfiguration,
+  adminFetchHostAccessCodeStatus,
   adminUpdateEventConfiguration,
+  adminUpdateHostAccessCode,
 } from '@/lib/api';
 import { useAdmin } from '@/context/AdminContext';
 import LoadingButton from '@/components/LoadingButton';
@@ -25,6 +27,84 @@ function parseOptionalNumber(rawValue) {
   }
   const parsedNumber = Number(rawValue);
   return Number.isFinite(parsedNumber) ? parsedNumber : undefined;
+}
+
+function HostAccessCodeSection({ adminToken }) {
+  const [hostAccessCodeStatus, setHostAccessCodeStatus] = useState(null);
+  const [newAccessCode, setNewAccessCode] = useState('');
+  const [isSavingAccessCode, setIsSavingAccessCode] = useState(false);
+  const [accessCodeError, setAccessCodeError] = useState(null);
+  const [accessCodeSuccessMessage, setAccessCodeSuccessMessage] = useState(null);
+
+  useEffect(() => {
+    adminFetchHostAccessCodeStatus(adminToken)
+      .then((responseBody) => setHostAccessCodeStatus(responseBody.status))
+      .catch(() => setAccessCodeError('The host access code status could not be loaded.'));
+  }, [adminToken]);
+
+  async function handleSaveAccessCode(event) {
+    event.preventDefault();
+    setAccessCodeError(null);
+    setAccessCodeSuccessMessage(null);
+    setIsSavingAccessCode(true);
+    try {
+      const responseBody = await adminUpdateHostAccessCode(newAccessCode, adminToken);
+      setHostAccessCodeStatus(responseBody.status);
+      setNewAccessCode('');
+      setAccessCodeSuccessMessage('Host access code saved. Hosts sign in at /host.');
+    } catch (saveError) {
+      setAccessCodeError(saveError.message || 'The host access code could not be saved.');
+    } finally {
+      setIsSavingAccessCode(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="admin-toolbar">
+        <div>
+          <h2 className="card__title">Host check-in access</h2>
+          <p className="muted">
+            {hostAccessCodeStatus?.isConfigured
+              ? `Hosts sign in at /host with this code · last changed ${formatAdminTimestamp(hostAccessCodeStatus.updatedAt)}`
+              : 'No host access code is set, so /host is closed to hosts.'}
+          </p>
+        </div>
+      </div>
+
+      <form className="admin-filter-row" onSubmit={handleSaveAccessCode}>
+        <label className="field">
+          <span>{hostAccessCodeStatus?.isConfigured ? 'New access code' : 'Access code'}</span>
+          <input
+            type="password"
+            value={newAccessCode}
+            onChange={(event) => setNewAccessCode(event.target.value)}
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={64}
+          />
+        </label>
+        <LoadingButton
+          type="submit"
+          className="btn btn-primary"
+          spinnerColor="#f2ede3"
+          autoLoading={false}
+          loading={isSavingAccessCode}
+          loadingLabel="Saving code…"
+        >
+          Save code
+        </LoadingButton>
+      </form>
+
+      <p className="muted settings-hint">
+        Changing the code does not sign out hosts already checked in; it applies to
+        the next host who opens /host.
+      </p>
+
+      {accessCodeError && <p className="error-banner">{accessCodeError}</p>}
+      {accessCodeSuccessMessage && <p className="success-banner">{accessCodeSuccessMessage}</p>}
+    </section>
+  );
 }
 
 export default function AdminSettingsPage() {
@@ -473,6 +553,8 @@ export default function AdminSettingsPage() {
           </>
         )}
       </section>
+
+      <HostAccessCodeSection adminToken={adminToken} />
     </>
   );
 }

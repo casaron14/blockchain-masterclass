@@ -11,31 +11,42 @@ export function extractBearerTokenFromRequest(req) {
   return null;
 }
 
-export function extractJwtCookieFromRequest(req) {
+export function extractCookieValueFromRequest(req, cookieName) {
   const cookieHeader = req.headers['cookie'];
   if (typeof cookieHeader !== 'string' || cookieHeader.length === 0) {
     return null;
   }
 
-  const jwtCookie = cookieHeader
+  const requestedCookie = cookieHeader
     .split(';')
     .map((cookieSegment) => cookieSegment.trim())
-    .find((cookieSegment) => cookieSegment.startsWith('jwt='));
+    .find((cookieSegment) => cookieSegment.startsWith(`${cookieName}=`));
 
-  if (!jwtCookie) {
+  if (!requestedCookie) {
     return null;
   }
 
-  const jwtCookieValue = jwtCookie.slice('jwt='.length);
+  const requestedCookieValue = requestedCookie.slice(cookieName.length + 1);
   try {
-    return decodeURIComponent(jwtCookieValue);
+    return decodeURIComponent(requestedCookieValue);
   } catch {
-    return jwtCookieValue;
+    return requestedCookieValue;
   }
+}
+
+export function extractJwtCookieFromRequest(req) {
+  return extractCookieValueFromRequest(req, 'jwt');
 }
 
 export function extractAdminAccessTokenFromRequest(req) {
   return extractBearerTokenFromRequest(req) ?? extractJwtCookieFromRequest(req);
+}
+
+export function extractHostAccessTokenFromRequest(req) {
+  return (
+    extractBearerTokenFromRequest(req) ??
+    extractCookieValueFromRequest(req, 'host_jwt')
+  );
 }
 
 export function createTokenVerificationMiddleware({

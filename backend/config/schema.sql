@@ -114,6 +114,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   -- the event that was actually sold.
   event_configuration_snapshot JSONB,
 
+  -- set once, by the first successful check-in scan at the venue
+  checked_in_at   TIMESTAMPTZ,
+
   -- an unpaid/unconfirmed booking is marked expired after the hold window
   -- (shared/eventConfig.js seatHoldMinutes, 60 by default), freeing its
   -- (never-confirmed) seat hold for someone else
@@ -129,6 +132,7 @@ CREATE TABLE IF NOT EXISTS bookings (
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS utm_source TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ticket_sent_at TIMESTAMPTZ;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS event_configuration_snapshot JSONB;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
 
 -- The ticket-sent partial index was built on the legacy bookings.ticket_sent_at
 -- column. Delivery state lives in ticket_deliveries now, so the index is dropped
@@ -467,6 +471,15 @@ CREATE OR REPLACE TRIGGER trg_users_updated_at
   BEFORE UPDATE ON users
   FOR EACH ROW
   EXECUTE FUNCTION set_updated_at();
+
+-- A single shared code lets event hosts reach the check-in page without an
+-- admin account. Only the hash is stored; the public event payload never
+-- exposes it.
+CREATE TABLE IF NOT EXISTS host_check_in_credentials (
+  id                  SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  hashed_access_code  TEXT NOT NULL,
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- make existing deployments upgrade safely without dropping data
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT false;

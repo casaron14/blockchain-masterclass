@@ -12,7 +12,7 @@ import {
   EMAIL_DELIVERY_KIND_TICKET,
   buildBookingEmailDeliveryMetadata,
 } from './bookingEmailDeliveryMetadataService.js';
-import { buildTicketQrCodeUrl } from './ticketQrCodeService.js';
+import { buildTicketCheckInQrCodePayload } from './ticketQrCodeService.js';
 import { generateTicketPdfBuffer } from './ticketPdfService.js';
 import {
   CONFIRMATION_EMAIL_ATTACHMENT_FILE_NAME,
@@ -278,13 +278,13 @@ export async function sendTicketEmailToAttendee(bookingRecord, options = {}) {
 // claim) gets a row back. `sent_at` is the delivered marker, so an
 // already-delivered ticket can never be claimed for an automatic send again.
 export async function claimTicketEmailSendForBooking(bookingRecord) {
-  const ticketQrCodeUrl = buildTicketQrCodeUrl(bookingRecord);
+  const ticketCheckInQrCodePayload = buildTicketCheckInQrCodePayload(bookingRecord);
 
   await pool.query(
     `INSERT INTO ticket_deliveries (booking_id, qr_payload)
      VALUES ($1, $2)
      ON CONFLICT (booking_id) DO NOTHING`,
-    [bookingRecord.id, ticketQrCodeUrl]
+    [bookingRecord.id, ticketCheckInQrCodePayload]
   );
 
   const claimResult = await pool.query(
@@ -318,13 +318,13 @@ export async function claimTicketEmailSendForBooking(bookingRecord) {
 // what stops two resend clicks (or a resend racing an automatic send) from
 // producing two emails at once.
 export async function claimTicketEmailResendForBooking(bookingRecord) {
-  const ticketQrCodeUrl = buildTicketQrCodeUrl(bookingRecord);
+  const ticketCheckInQrCodePayload = buildTicketCheckInQrCodePayload(bookingRecord);
 
   await pool.query(
     `INSERT INTO ticket_deliveries (booking_id, qr_payload)
      VALUES ($1, $2)
      ON CONFLICT (booking_id) DO NOTHING`,
-    [bookingRecord.id, ticketQrCodeUrl]
+    [bookingRecord.id, ticketCheckInQrCodePayload]
   );
 
   const claimResult = await pool.query(
@@ -346,7 +346,7 @@ export async function claimTicketEmailResendForBooking(bookingRecord) {
              AND booking_record.status = 'confirmed'
         )
       RETURNING ticket_delivery.*`,
-    [bookingRecord.id, ticketQrCodeUrl, TICKET_EMAIL_SEND_CLAIM_LEASE_MINUTES]
+    [bookingRecord.id, ticketCheckInQrCodePayload, TICKET_EMAIL_SEND_CLAIM_LEASE_MINUTES]
   );
 
   return claimResult.rows[0] ?? null;

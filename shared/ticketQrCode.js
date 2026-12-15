@@ -1,12 +1,10 @@
-// The QR code on every ticket is the attendee's own Inkryptus referral link.
-// The print ticket and the emailed ticket import this module so they always
-// carry the same URL, and the backend delivery record stores the same value.
+// The QR code on every ticket is the booking reference the host scans from the
+// admin check-in page. It is deliberately not a public URL: check-in only works
+// while an admin session is signed in, so a leaked QR cannot mark attendance.
+export function buildTicketCheckInQrCodePayload(bookingRecord) {
+  const bookingReferenceCode = String(bookingRecord?.ref ?? '')
+    .trim()
+    .toUpperCase();
 
-export const TICKET_QR_CODE_BASE_URL = 'https://link.inkryptus.com/';
-
-export function buildTicketQrCodeUrl(bookingRecord) {
-  const attendeeReferralValue = String(bookingRecord?.utm_source ?? '').trim();
-  const ticketQrCodeUrl = new URL(TICKET_QR_CODE_BASE_URL);
-  ticketQrCodeUrl.searchParams.set('referral', attendeeReferralValue);
-  return ticketQrCodeUrl.toString();
+  return `EVT-${bookingReferenceCode}`;
 }

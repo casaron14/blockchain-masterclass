@@ -1,7 +1,7 @@
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 
-import { buildTicketQrCodeUrl } from './ticketQrCodeService.js';
+import { buildTicketCheckInQrCodePayload } from './ticketQrCodeService.js';
 import { resolveEventConfigurationForBookingRecord } from './bookingEventConfigurationSnapshotService.js';
 import { INKRYPTUS_LOGO_ON_BLACK_PNG_BASE64 } from '../../shared/inkryptusLogoOnBlackPngAsset.js';
 
@@ -59,8 +59,8 @@ export async function generateTicketPdfBuffer(
     (await resolveEventConfigurationForBookingRecord(bookingRecord));
   const ticketEventDetails = buildTicketEventDetails(resolvedEventConfiguration);
 
-  const ticketQrCodeUrl = buildTicketQrCodeUrl(bookingRecord);
-  const qrCodePngBuffer = await QRCode.toBuffer(ticketQrCodeUrl, {
+  const ticketCheckInQrCodePayload = buildTicketCheckInQrCodePayload(bookingRecord);
+  const qrCodePngBuffer = await QRCode.toBuffer(ticketCheckInQrCodePayload, {
     width: 1000,
     margin: 4,
     errorCorrectionLevel: 'M',
@@ -84,7 +84,7 @@ export async function generateTicketPdfBuffer(
     document.on('error', reject);
 
     drawTicketBackground(document);
-    drawTicketHeader(document, ticketQrCodeUrl, ticketEventDetails);
+    drawTicketHeader(document, ticketEventDetails);
     drawTicketEventTitle(document, ticketEventDetails);
     drawTicketDate(document, ticketEventDetails);
     drawTicketTaglineAndVenue(document, ticketEventDetails);
@@ -125,10 +125,9 @@ function drawTicketBackground(document) {
     .fill(TICKET_BLACK);
 }
 
-function drawTicketHeader(document, ticketQrCodeUrl, ticketEventDetails) {
+function drawTicketHeader(document, ticketEventDetails) {
   document.image(INKRYPTUS_LOGO_ON_BLACK_PNG_BUFFER, TICKET_PAGE_MARGIN, 37, {
     width: TICKET_LOGO_WIDTH,
-    link: ticketQrCodeUrl,
   });
 
   document

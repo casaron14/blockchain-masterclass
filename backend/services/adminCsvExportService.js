@@ -101,10 +101,26 @@ const BOOKING_EXPORT_COLUMNS = Object.freeze([
     headerLabel: 'Ticket last sent at',
     readValue: (booking) => booking.ticket_last_sent_at,
   },
+  {
+    headerLabel: 'Checked in at',
+    readValue: (booking) => booking.checked_in_at,
+  },
 ]);
 
 export function buildBookingsCsvDocument(bookingRecords) {
   return buildCsvDocumentFromRecords(BOOKING_EXPORT_COLUMNS, bookingRecords);
+}
+
+const ATTENDANCE_EXPORT_COLUMNS = Object.freeze([
+  { headerLabel: 'Booking reference', readValue: (booking) => booking.ref },
+  { headerLabel: 'Attendee name', readValue: (booking) => booking.full_name },
+  { headerLabel: 'Email address', readValue: (booking) => booking.email },
+  { headerLabel: 'Phone number', readValue: (booking) => booking.phone_number },
+  { headerLabel: 'Checked in at', readValue: (booking) => booking.checked_in_at },
+]);
+
+export function buildAttendanceCsvDocument(bookingRecords) {
+  return buildCsvDocumentFromRecords(ATTENDANCE_EXPORT_COLUMNS, bookingRecords);
 }
 
 const REFERRED_CLIENT_EXPORT_COLUMNS = Object.freeze([

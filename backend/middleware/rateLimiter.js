@@ -37,6 +37,17 @@ export function createGeneralRequestRateLimiter() {
   return buildRateLimiterInstance({ requestLimit: 200 });
 }
 
+// Every host device at a venue can share one public IP, and scans are the whole
+// point of the night, so the host check-in ceiling is far higher than a normal
+// read. Login still stays tight enough to make guessing the shared code slow.
+export function createHostCheckInRateLimiter() {
+  return buildRateLimiterInstance({ requestLimit: 600 });
+}
+
+export function createHostLoginRateLimiter() {
+  return buildRateLimiterInstance({ requestLimit: 30 });
+}
+
 // The booking lookup accepts an email address, phone number, or partial name,
 // so it gets a tighter ceiling than ordinary reads to blunt attendee
 // enumeration while still allowing a few honest corrections.

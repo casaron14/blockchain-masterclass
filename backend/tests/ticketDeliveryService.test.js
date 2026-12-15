@@ -14,7 +14,7 @@ import {
   TICKET_EMAIL_DELIVERY_DISABLED_REASON,
 } from '../services/ticketDeliveryService.js';
 
-import { buildTicketQrCodeUrl } from '../services/ticketQrCodeService.js';
+import { buildTicketCheckInQrCodePayload } from '../services/ticketQrCodeService.js';
 
 import { buildBookingEmailDeliveryMetadata } from '../services/bookingEmailDeliveryMetadataService.js';
 
@@ -116,7 +116,7 @@ async function fetchDeliveryRecordForBooking(bookingId) {
   return result.rows[0] ?? null;
 }
 
-test('buildTicketQrCodeUrl embeds the attendee referral value in the Inkryptus link', async () => {
+test('buildTicketCheckInQrCodePayload carries the booking reference the host scans', async () => {
   const referredBooking = await createBookingRecordWithActiveSeatHold({
     full_name: 'Referred Ticket User',
     email: 'referred-ticket@example.com',
@@ -125,17 +125,17 @@ test('buildTicketQrCodeUrl embeds the attendee referral value in the Inkryptus l
   });
 
   assert.equal(
-    buildTicketQrCodeUrl(referredBooking),
-    'https://link.inkryptus.com/?referral=neema'
+    buildTicketCheckInQrCodePayload(referredBooking),
+    `EVT-${referredBooking.ref}`
   );
 });
 
-test('buildTicketQrCodeUrl still returns a valid Inkryptus link without a referral value', async () => {
+test('buildTicketCheckInQrCodePayload ignores the referral value', async () => {
   const directBooking = await createConfirmedBooking();
 
   assert.equal(
-    buildTicketQrCodeUrl(directBooking),
-    'https://link.inkryptus.com/?referral='
+    buildTicketCheckInQrCodePayload(directBooking),
+    `EVT-${directBooking.ref}`
   );
 });
 
@@ -153,7 +153,10 @@ test('deliverTicketForConfirmedBooking records a sent delivery on success', asyn
   assert.equal(deliveryRecord.status, 'sent');
   assert.ok(deliveryRecord.sent_at);
   assert.equal(deliveryRecord.attempt_count, 1);
-  assert.equal(deliveryRecord.qr_payload, 'https://link.inkryptus.com/?referral=');
+  assert.equal(
+    deliveryRecord.qr_payload,
+    `EVT-${confirmedBooking.ref}`
+  );
 
   // The delivery ledger is the only record of the send: the booking row is not
   // updated with a second copy of the timestamp.

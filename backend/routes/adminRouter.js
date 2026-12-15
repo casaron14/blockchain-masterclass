@@ -1,6 +1,8 @@
 import express from 'express';
 import adminController from '../controller/adminController.js';
+import eventCheckInController from '../controller/eventCheckInController.js';
 import adminConfigController from '../controller/adminConfigController.js';
+import hostAccessCodeController from '../controller/hostAccessCodeController.js';
 import adminPaymentReviewController from '../controller/adminPaymentReviewController.js';
 import adminReminderController from '../controller/adminReminderController.js';
 import adminTransactionController from '../controller/adminTransactionController.js';
@@ -76,6 +78,21 @@ router.get(
 );
 
 router.get('/bookings', adminController.fetchAdminBookingListEndpoint);
+
+router.post('/checkin', eventCheckInController.recordBookingCheckInEndpoint);
+
+router.get('/checkin/summary', eventCheckInController.fetchAttendanceReportEndpoint);
+
+router.get('/checkin/export.csv', eventCheckInController.exportAttendanceCsvEndpoint);
+
+// The shared code hosts use at /host. The response only reports whether a code
+// exists and when it was last rotated; the code itself is never read back.
+router.get(
+  '/host-access-code',
+  hostAccessCodeController.fetchHostAccessCodeStatusEndpoint
+);
+
+router.put('/host-access-code', hostAccessCodeController.updateHostAccessCodeEndpoint);
 
 // Explicitly a POST: the sync writes to the Sheet and must never be triggered
 // by a prefetched link or a browser reload.

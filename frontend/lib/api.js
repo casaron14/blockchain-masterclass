@@ -342,6 +342,28 @@ export function adminFetchSummaryReport(adminToken) {
   });
 }
 
+export function adminRecordBookingCheckIn(bookingReferenceCode, adminToken) {
+  return request('/api/admin/checkin', {
+    method: 'POST',
+    headers: buildAdminAuthorizationHeaders(adminToken),
+    body: JSON.stringify({ bookingReferenceCode }),
+  });
+}
+
+export function adminFetchAttendanceReport(adminToken) {
+  return request('/api/admin/checkin/summary', {
+    headers: buildAdminAuthorizationHeaders(adminToken),
+  });
+}
+
+export function adminDownloadAttendanceCsv(adminToken) {
+  return downloadAuthorizedCsvFile(
+    '/api/admin/checkin/export.csv',
+    adminToken,
+    'attendance.csv'
+  );
+}
+
 export function adminFetchArchivedEventSessions(adminToken) {
   return request('/api/admin/event-sessions', {
     headers: buildAdminAuthorizationHeaders(adminToken),
@@ -375,6 +397,44 @@ export function adminUpdateEventConfiguration(updateFields, adminToken) {
     method: 'PUT',
     headers: buildAdminAuthorizationHeaders(adminToken),
     body: JSON.stringify(updateFields),
+  });
+}
+
+export function adminFetchHostAccessCodeStatus(adminToken) {
+  return request('/api/admin/host-access-code', {
+    headers: buildAdminAuthorizationHeaders(adminToken),
+  });
+}
+
+export function adminUpdateHostAccessCode(accessCode, adminToken) {
+  return request('/api/admin/host-access-code', {
+    method: 'PUT',
+    headers: buildAdminAuthorizationHeaders(adminToken),
+    body: JSON.stringify({ accessCode }),
+  });
+}
+
+// Host calls rely on the httpOnly host_jwt cookie the login endpoint sets;
+// they never carry a token in JavaScript.
+export function hostLoginWithAccessCode(accessCode) {
+  return request('/api/host/login', {
+    method: 'POST',
+    body: JSON.stringify({ accessCode }),
+  });
+}
+
+export function hostFetchSession() {
+  return request('/api/host/session');
+}
+
+export function hostLogout() {
+  return request('/api/host/logout', { method: 'POST' });
+}
+
+export function hostRecordBookingCheckIn(bookingReferenceCode) {
+  return request('/api/host/checkin', {
+    method: 'POST',
+    body: JSON.stringify({ bookingReferenceCode }),
   });
 }
 
