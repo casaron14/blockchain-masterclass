@@ -660,7 +660,7 @@ export const translations = {
         'Risiti imepokelewa, lakini tukio limejaa kwa sasa hivyo nafasi yako haikuweza kuhifadhiwa kwa ukaguzi. Tafadhali wasiliana na timu ya usaidizi kabla ya kulipa tena.',
       lipanambaReceiptTooLarge: 'Risiti isizidi 4 MB.',
       lipanambaReceiptInvalidType: 'Upload risiti ya PDF, JPEG, PNG, au WebP.',
-      confirmPaymentButton: 'Thibitisha malipo',
+      confirmPaymentButton: 'Nimefanya malipo',
       confirmPageTitle: 'Thibitisha malipo yako',
       confirmPageLede: 'Upload risiti ya malipo au subiri tuthibitishe malipo yako.',
       confirmReceiptPrompt:

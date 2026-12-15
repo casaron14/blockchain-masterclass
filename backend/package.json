@@ -27,19 +27,19 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@supabase/supabase-js": "2.118.0",
+    "@supabase/supabase-js": "2.120.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "ethers": "^6.17.0",
-    "express": "^5.2.1",
+    "express": "^5.3.0",
     "express-rate-limit": "^8.7.0",
-    "joi": "^18.3.0",
+    "joi": "^18.3.2",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.4.0",
-    "nodemailer": "^10.2.1",
+    "nodemailer": "^10.6.7",
     "pdfkit": "^0.20.2",
-    "pg": "^8.23.0",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
@@ -49,7 +49,9 @@
     "bcrypt@6.0.0": true
   },
   "overrides": {
-    "proxy-addr": "2.0.8"
+    "minimatch": "11.0.13",
+    "proxy-addr": "2.0.8",
+    "ws": "8.23.2"
   },
   "engines": {
     "node": ">=20"
