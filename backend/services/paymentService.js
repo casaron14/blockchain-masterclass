@@ -1,6 +1,10 @@
 import pool from '../config/db.js';
 
 import { resolveEffectiveExpectedAmountForPaymentMethod } from './eventConfigAdminService.js';
+import {
+  BookingNotFoundError,
+  fetchBookingGroupRecordsByBookingId,
+} from './bookingService.js';
 
 import {
   VALID_PAYMENT_METHODS,
@@ -84,14 +88,22 @@ export function resolveExpectedAmountForPaymentMethod(paymentMethod) {
 export async function createPendingPaymentRecordForBooking(bookingId, paymentMethod) {
   assertPaymentMethodIsAvailableForNewPayment(paymentMethod);
 
-  const amountExpected = await resolveEffectiveExpectedAmountForPaymentMethod(paymentMethod);
+  const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingId);
+  if (bookingGroupRecords.length === 0) {
+    throw new BookingNotFoundError(bookingId);
+  }
+  const primaryBookingRecord = bookingGroupRecords[0];
+  const perTicketAmount = await resolveEffectiveExpectedAmountForPaymentMethod(paymentMethod);
+  const amountExpected = Math.round(
+    perTicketAmount * bookingGroupRecords.length * 100
+  ) / 100;
 
   const result = await pool.query(
     `INSERT INTO payments (booking_id, payment_method, amount_expected, status)
      VALUES ($1, $2, $3, 'pending')
      ON CONFLICT (booking_id) DO NOTHING
      RETURNING *`,
-    [bookingId, paymentMethod, amountExpected]
+    [primaryBookingRecord.id, paymentMethod, amountExpected]
   );
 
   if (result.rows[0]) {
@@ -116,7 +128,18 @@ export async function createPendingPaymentRecordForBooking(bookingId, paymentMet
 }
 
 export async function fetchPaymentRecordByBookingId(bookingId) {
-  const result = await pool.query('SELECT * FROM payments WHERE booking_id = $1', [bookingId]);
+  const result = await pool.query(
+    `SELECT payment_record.*
+       FROM bookings AS requested_booking
+       JOIN bookings AS payment_booking
+         ON payment_booking.booking_group_id = requested_booking.booking_group_id
+       JOIN payments AS payment_record
+         ON payment_record.booking_id = payment_booking.id
+      WHERE requested_booking.id = $1
+      ORDER BY payment_record.id ASC
+      LIMIT 1`,
+    [bookingId]
+  );
   return result.rows[0] ?? null;
 }
 

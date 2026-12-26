@@ -228,8 +228,16 @@ export async function fetchOfflinePaymentReceiptByPaymentId(paymentId) {
 export async function fetchOfflinePaymentReceiptByBookingId(bookingId) {
   const fetchResult = await pool.query(
     `SELECT ${OFFLINE_PAYMENT_RECEIPT_READABLE_COLUMNS}
-       FROM offline_payment_receipts
-      WHERE booking_id = $1`,
+       FROM offline_payment_receipts AS receipt_record
+      WHERE receipt_record.booking_id IN (
+              SELECT group_booking.id
+                FROM bookings AS group_booking
+                JOIN bookings AS requested_booking
+                  ON requested_booking.booking_group_id = group_booking.booking_group_id
+               WHERE requested_booking.id = $1
+            )
+      ORDER BY receipt_record.id ASC
+      LIMIT 1`,
     [bookingId]
   );
   return normalizeOfflinePaymentReceiptRecord(fetchResult.rows[0]);
@@ -454,8 +462,8 @@ export async function fetchOfflinePaymentReceiptForAdminDownload(bookingId) {
   const storedFileDataResult = await pool.query(
     `SELECT file_data, storage_object_path
        FROM offline_payment_receipts
-      WHERE booking_id = $1`,
-    [bookingId]
+      WHERE payment_id = $1`,
+    [receiptRecord.paymentId]
   );
   const storedFileData = storedFileDataResult.rows[0]?.file_data;
   const storageObjectPath = storedFileDataResult.rows[0]?.storage_object_path;

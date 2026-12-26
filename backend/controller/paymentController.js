@@ -8,6 +8,7 @@ import {
 } from '../services/paymentService.js';
 
 import {
+  fetchBookingGroupRecordsByBookingId,
   fetchBookingRecordById,
   fetchBookingRecordByIdAndReferenceCode,
   reactivateExpiredBookingSeatHold,
@@ -124,6 +125,9 @@ async function getPaymentRecordByPublicToken(req, res) {
     if (!bookingRecord) {
       throw new PaymentNotFoundError(paymentPublicToken);
     }
+    const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingRecord.id);
+    const paymentPageBookings =
+      bookingGroupRecords.length > 0 ? bookingGroupRecords : [bookingRecord];
 
     // Settlement evidence only exists for on-chain payments. Skipping it for
     // other rails keeps the polling endpoint at one query per request.
@@ -140,6 +144,7 @@ async function getPaymentRecordByPublicToken(req, res) {
     return res.status(200).json({
       payment: buildPublicPaymentProjectionForAttendee(paymentRecord),
       booking: buildPublicBookingProjectionForPaymentPage(bookingRecord),
+      bookings: paymentPageBookings.map(buildPublicBookingProjectionForPaymentPage),
       settlement: settlementSummary,
       offlineReceipt: offlineReceipt ? { status: offlineReceipt.status } : null,
     });

@@ -122,10 +122,18 @@ export async function fetchReferredClientsForReferralCode(referrerCode) {
        b.utm_source,
        b.created_at,
        COALESCE(r.referrer_name, b.utm_source) AS referrer_name,
-       p.status AS payment_status
+       p.payment_status
      FROM bookings b
      LEFT JOIN referrers r ON r.referrer_code = b.utm_source
-     LEFT JOIN payments p ON p.booking_id = b.id
+     LEFT JOIN LATERAL (
+       SELECT payment_record.status AS payment_status
+         FROM bookings AS payment_booking
+         JOIN payments AS payment_record
+           ON payment_record.booking_id = payment_booking.id
+        WHERE payment_booking.booking_group_id = b.booking_group_id
+        ORDER BY payment_record.id ASC
+        LIMIT 1
+     ) p ON true
      WHERE b.utm_source = $1
      ORDER BY b.created_at DESC`,
     [referrerCode]

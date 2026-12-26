@@ -1,7 +1,7 @@
 import Joi from 'joi';
 
 import {
-  createBookingRecordWithActiveSeatHold,
+  createBookingGroupWithActiveSeatHolds,
   fetchBookingRecordByIdAndReferenceCode,
   fetchBookingRecordByReferenceCode,
   fetchEventAvailabilitySnapshot,
@@ -17,6 +17,7 @@ import {
 } from '../services/bookingLookupService.js';
 
 import { InvalidBookingSearchValueError } from '../services/bookingSearchIdentifierService.js';
+import { MAX_TICKETS_PER_BOOKING } from '../services/eventConfigService.js';
 
 import {
   ambiguousBookingLookupResponse,
@@ -27,19 +28,34 @@ import {
   validationFailedResponse,
 } from '../utils/responseHelpers.js';
 
-const bookingCreationSchema = Joi.object({
+const attendeeDetailsSchema = Joi.object({
   full_name: Joi.string().trim().min(2).max(120).required(),
   email: Joi.string().trim().email().required(),
   phone_number: Joi.string()
     .trim()
     .pattern(/^\+?[0-9]{9,15}$/)
     .required(),
-  utm_source: Joi.string()
-    .trim()
-    .allow('')
-    .pattern(/^[a-zA-Z0-9_.-]{2,100}$/)
-    .optional(),
 });
+
+const utmSourceSchema = Joi.string()
+  .trim()
+  .allow('')
+  .pattern(/^[a-zA-Z0-9_.-]{2,100}$/)
+  .optional();
+
+// Existing clients still post one flat attendee. New clients post an
+// attendees array so every ticket gets its own booking record and reference.
+const bookingCreationSchema = Joi.alternatives().try(
+  Joi.object({
+    attendees: Joi.array()
+      .items(attendeeDetailsSchema)
+      .min(1)
+      .max(MAX_TICKETS_PER_BOOKING)
+      .required(),
+    utm_source: utmSourceSchema,
+  }),
+  attendeeDetailsSchema.keys({ utm_source: utmSourceSchema })
+);
 
 async function createBookingRecord(req, res) {
   const { error: validationError, value: validatedAttendeeDetails } =
@@ -52,11 +68,23 @@ async function createBookingRecord(req, res) {
   }
 
   try {
-    const bookingRecord = await createBookingRecordWithActiveSeatHold(validatedAttendeeDetails);
-    return res.status(201).json({ booking: bookingRecord });
+    const requestedAttendees = Array.isArray(validatedAttendeeDetails.attendees)
+      ? validatedAttendeeDetails.attendees
+      : [validatedAttendeeDetails];
+    const createdBookings = await createBookingGroupWithActiveSeatHolds(
+      requestedAttendees,
+      { utm_source: validatedAttendeeDetails.utm_source }
+    );
+    return res.status(201).json({
+      booking: createdBookings[0],
+      bookings: createdBookings,
+    });
   } catch (error) {
     if (error.code === 'SOLD_OUT') {
-      return res.status(400).json(soldOutResponse(0));
+      return res.status(400).json(soldOutResponse(error.seatsRemaining ?? 0));
+    }
+    if (error.code === 'INVALID_TICKET_COUNT') {
+      return res.status(400).json({ message: error.message, error: error.code });
     }
     if (error.code === '23505') {
       return res

@@ -77,6 +77,10 @@ export function buildSanitizedAttendeePayload(attendeeDetails) {
   };
 }
 
+export function buildSanitizedAttendeesPayload(attendeeDetailsList) {
+  return attendeeDetailsList.map(buildSanitizedAttendeePayload);
+}
+
 export function validateSingleBookingFormField(fieldName, fieldValue, translateMessage) {
   const fieldErrors = {};
 
@@ -141,5 +145,43 @@ export function validateBookingFormInput(attendeeDetails, selectedPaymentMethod,
       translateMessage
     ),
   };
+  return validationErrors;
+}
+
+export function validateAttendeeDetailsFields(attendeeDetails, translateMessage) {
+  return {
+    ...validateSingleBookingFormField('full_name', attendeeDetails.full_name, translateMessage),
+    ...validateSingleBookingFormField('email', attendeeDetails.email, translateMessage),
+    ...validateSingleBookingFormField(
+      'phone_number',
+      attendeeDetails.phone_number,
+      translateMessage
+    ),
+  };
+}
+
+export function validateBookingGroupFormInput(
+  attendeeDetailsList,
+  selectedPaymentMethod,
+  translateMessage
+) {
+  const attendeeValidationErrors = attendeeDetailsList.map((attendeeDetails) =>
+    validateAttendeeDetailsFields(attendeeDetails, translateMessage)
+  );
+  const validationErrors = {};
+
+  if (attendeeValidationErrors.some((attendeeErrors) => Object.keys(attendeeErrors).length > 0)) {
+    validationErrors.attendees = attendeeValidationErrors;
+  }
+
+  const paymentMethodErrors = validateSingleBookingFormField(
+    'payment_method',
+    selectedPaymentMethod,
+    translateMessage
+  );
+  if (paymentMethodErrors.payment_method) {
+    validationErrors.payment_method = paymentMethodErrors.payment_method;
+  }
+
   return validationErrors;
 }

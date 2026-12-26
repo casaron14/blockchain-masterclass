@@ -1,6 +1,7 @@
 import { fetchPaymentRecordByPublicToken } from '../services/paymentService.js';
 import {
   extendBookingSeatHoldForOfflinePaymentReview,
+  fetchBookingGroupRecordsByBookingId,
   fetchBookingRecordById,
 } from '../services/bookingService.js';
 
@@ -46,8 +47,11 @@ async function uploadLipaNambaPaymentReceiptEndpoint(req, res) {
     if (!bookingRecord) {
       return res.status(404).json(bookingNotFoundResponse());
     }
+    const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingRecord.id);
+    const groupBookingRecords =
+      bookingGroupRecords.length > 0 ? bookingGroupRecords : [bookingRecord];
 
-    if (bookingRecord.status === 'cancelled') {
+    if (groupBookingRecords.some((groupMemberRecord) => groupMemberRecord.status === 'cancelled')) {
       return res.status(409).json({
         message: 'This booking has been cancelled and cannot receive a payment receipt',
         error: 'OFFLINE_PAYMENT_RECEIPT_BOOKING_CANCELLED',
@@ -62,7 +66,11 @@ async function uploadLipaNambaPaymentReceiptEndpoint(req, res) {
     if (!submittedBookingReferenceCode) {
       return res.status(400).json(missingRequiredFieldResponse('booking_ref'));
     }
-    if (submittedBookingReferenceCode !== String(bookingRecord.ref).toUpperCase()) {
+    const matchingBookingRecord = groupBookingRecords.find(
+      (groupMemberRecord) =>
+        String(groupMemberRecord.ref).toUpperCase() === submittedBookingReferenceCode
+    );
+    if (!matchingBookingRecord) {
       return res.status(403).json({
         message: 'The booking reference does not match this payment',
         error: 'OFFLINE_PAYMENT_RECEIPT_BOOKING_REFERENCE_MISMATCH',
@@ -137,8 +145,11 @@ async function rejectOfflinePaymentReceiptForAdminEndpoint(req, res) {
     if (!bookingRecord) {
       return res.status(404).json(bookingNotFoundResponse());
     }
+    const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingRecord.id);
+    const groupBookingRecords =
+      bookingGroupRecords.length > 0 ? bookingGroupRecords : [bookingRecord];
 
-    if (bookingRecord.status === 'confirmed') {
+    if (groupBookingRecords.some((groupMemberRecord) => groupMemberRecord.status === 'confirmed')) {
       return res.status(409).json({
         message: 'This booking is already confirmed; cancel it before rejecting the receipt',
       });

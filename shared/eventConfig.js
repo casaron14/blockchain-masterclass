@@ -32,6 +32,7 @@ export const EVENT_CONFIGURATIONS = [
     },
     seatCapacity: 150,
     seatHoldMinutes: 60,
+    maxTicketsPerBooking: 10,
     phonePlaceholder: '0XXXXXXXXX',
     contact: {
       brandName: 'DienAcademy',
@@ -97,6 +98,7 @@ export const TICKET_PRICE_USDT = primaryEventConfiguration.price.cryptoAmount;
 
 export const SEAT_CAPACITY = primaryEventConfiguration.seatCapacity;
 export const SEAT_HOLD_DURATION_MINUTES = primaryEventConfiguration.seatHoldMinutes;
+export const MAX_TICKETS_PER_BOOKING = primaryEventConfiguration.maxTicketsPerBooking;
 export const PHONE_PLACEHOLDER = primaryEventConfiguration.phonePlaceholder;
 
 // The event sells a single admission tier, so every ticket carries the same

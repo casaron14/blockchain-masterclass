@@ -257,7 +257,14 @@ export async function createPaymentReceiptRecordForConfirmedPayment({
 
 export async function fetchPaymentReceiptByBookingId(bookingId) {
   const fetchResult = await pool.query(
-    'SELECT * FROM payment_receipts WHERE booking_id = $1',
+    `SELECT receipt_record.*
+       FROM payment_receipts AS receipt_record
+       JOIN bookings AS receipt_booking ON receipt_booking.id = receipt_record.booking_id
+       JOIN bookings AS requested_booking
+         ON requested_booking.booking_group_id = receipt_booking.booking_group_id
+      WHERE requested_booking.id = $1
+      ORDER BY receipt_record.id ASC
+      LIMIT 1`,
     [bookingId]
   );
   return normalizePaymentReceiptRow(fetchResult.rows[0]);

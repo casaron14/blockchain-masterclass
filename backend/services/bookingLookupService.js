@@ -1,6 +1,5 @@
-import pool from '../config/db.js';
-
 import {
+  fetchBookingGroupRecordsByBookingId,
   fetchBookingRecordByReferenceCode,
   fetchBookingRecordsByAttendeeNameFragment,
   fetchBookingRecordsByEmailAddress,
@@ -15,6 +14,7 @@ import {
 
 import { fetchActiveOrderDepositAddressForBooking } from './orderService.js';
 import { fetchPaymentReceiptByBookingId } from './paymentReceiptService.js';
+import { fetchPaymentRecordByBookingId } from './paymentService.js';
 
 import { PAYMENT_METHOD_USDT_BEP20 } from './eventConfigService.js';
 import { canAttendeeAccessTicketForBooking } from './bookingPaymentLifecycleRules.js';
@@ -31,11 +31,7 @@ export class AmbiguousBookingLookupError extends Error {
 }
 
 async function buildBookingLookupDetailsForBookingRecord(bookingRecord) {
-  const paymentResult = await pool.query(
-    'SELECT * FROM payments WHERE booking_id = $1',
-    [bookingRecord.id]
-  );
-  const paymentRecord = paymentResult.rows[0] ?? null;
+  const paymentRecord = await fetchPaymentRecordByBookingId(bookingRecord.id);
 
   let usdtDepositAddress = null;
   let usdtHoldExpired = false;
@@ -172,14 +168,26 @@ export async function performBookingLookupBySearchValue(
     return null;
   }
 
-  // Returning the newest row would silently reveal one attendee's booking when
-  // a shared email, phone number, or partial name matches several records.
-  if (candidateBookingRecords.length > 1) {
+  // Several tickets in one checkout can share an email or phone number. They
+  // are one purchase, so only distinct booking groups are ambiguous.
+  const matchingBookingGroups = new Map();
+  for (const candidateBookingRecord of candidateBookingRecords) {
+    const bookingGroupKey = candidateBookingRecord.booking_group_id ?? candidateBookingRecord.id;
+    if (!matchingBookingGroups.has(bookingGroupKey)) {
+      matchingBookingGroups.set(bookingGroupKey, candidateBookingRecord);
+    }
+  }
+
+  if (matchingBookingGroups.size > 1) {
     throw new AmbiguousBookingLookupError(candidateBookingRecords.length);
   }
 
+  const matchedBookingRecord = [...matchingBookingGroups.values()][0];
+  const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(
+    matchedBookingRecord.id
+  );
   const lookupDetails = await buildBookingLookupDetailsForBookingRecord(
-    candidateBookingRecords[0]
+    bookingGroupRecords[0] ?? matchedBookingRecord
   );
   const actions = await buildBookingLookupActions(lookupDetails);
   return { ...lookupDetails, actions };

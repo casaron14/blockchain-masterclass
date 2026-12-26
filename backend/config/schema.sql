@@ -117,6 +117,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   -- set once, by the first successful check-in scan at the venue
   checked_in_at   TIMESTAMPTZ,
 
+  -- tickets bought in one checkout share a group, one booking row per ticket
+  booking_group_id UUID NOT NULL DEFAULT gen_random_uuid(),
+
   -- an unpaid/unconfirmed booking is marked expired after the hold window
   -- (shared/eventConfig.js seatHoldMinutes, 60 by default), freeing its
   -- (never-confirmed) seat hold for someone else
@@ -133,6 +136,7 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS utm_source TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ticket_sent_at TIMESTAMPTZ;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS event_configuration_snapshot JSONB;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS booking_group_id UUID NOT NULL DEFAULT gen_random_uuid();
 
 -- The ticket-sent partial index was built on the legacy bookings.ticket_sent_at
 -- column. Delivery state lives in ticket_deliveries now, so the index is dropped
@@ -143,6 +147,7 @@ CREATE INDEX IF NOT EXISTS idx_bookings_phone  ON bookings (phone_number);
 CREATE INDEX IF NOT EXISTS idx_bookings_email  ON bookings (email);
 CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings (status);
 CREATE INDEX IF NOT EXISTS idx_bookings_utm_source ON bookings (utm_source);
+CREATE INDEX IF NOT EXISTS idx_bookings_booking_group_id ON bookings (booking_group_id);
 
 -- Availability reads and the hold-expiry job both filter on the live pending
 -- holds only. A partial index keeps that count cheap as the bookings table

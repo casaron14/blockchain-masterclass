@@ -113,8 +113,11 @@ function buildEligibleReminderRecipientQuery(reminderAudience, automaticOnly) {
     ? `booking_record.status = 'confirmed'`
     : `booking_record.status IN ('pending', 'expired')
        AND NOT EXISTS (
-         SELECT 1 FROM payments AS payment_record
-          WHERE payment_record.booking_id = booking_record.id
+         SELECT 1
+           FROM payments AS payment_record
+           JOIN bookings AS payment_booking
+             ON payment_booking.id = payment_record.booking_id
+          WHERE payment_booking.booking_group_id = booking_record.booking_group_id
             AND payment_record.status = 'confirmed'
        )`;
   const automaticAgeCondition = automaticOnly

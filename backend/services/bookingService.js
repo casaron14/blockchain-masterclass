@@ -1,7 +1,11 @@
 import pool from '../config/db.js';
 import crypto from 'node:crypto';
 
-import { SEAT_HOLD_DURATION_MINUTES, OFFLINE_PAYMENT_REVIEW_HOLD_MINUTES } from './eventConfigService.js';
+import {
+  SEAT_HOLD_DURATION_MINUTES,
+  OFFLINE_PAYMENT_REVIEW_HOLD_MINUTES,
+  MAX_TICKETS_PER_BOOKING,
+} from './eventConfigService.js';
 
 import {
   buildCurrentEventConfigurationSnapshotForNewBooking,
@@ -32,6 +36,15 @@ export class BookingNotFoundError extends Error {
   }
 }
 
+export class InvalidBookingTicketCountError extends Error {
+  constructor(ticketCount) {
+    super(`A booking must contain between 1 and ${MAX_TICKETS_PER_BOOKING} tickets, got ${ticketCount}`);
+    this.name = 'InvalidBookingTicketCountError';
+    this.code = 'INVALID_TICKET_COUNT';
+    this.ticketCount = ticketCount;
+  }
+}
+
 export function generateBookingReferenceCode(length = 6) {
   const referenceAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const randomBytes = new Uint8Array(length);
@@ -42,15 +55,41 @@ export function generateBookingReferenceCode(length = 6) {
   ).join('');
 }
 
-async function fetchActiveSeatHoldCount(client = pool, excludedBookingId = null) {
+async function fetchActiveSeatHoldCount(client = pool, excludedBookingIds = []) {
+  const normalizedExcludedIds = Array.isArray(excludedBookingIds)
+    ? excludedBookingIds
+    : excludedBookingIds == null
+      ? []
+      : [excludedBookingIds];
   const result = await client.query(
     `SELECT COUNT(*)::INT AS active_holds
        FROM bookings
       WHERE status = 'pending' AND expires_at > now()
-        AND ($1::bigint IS NULL OR id <> $1::bigint)`,
-    [excludedBookingId]
+        AND NOT (id = ANY($1::bigint[]))`,
+    [normalizedExcludedIds]
   );
   return result.rows[0].active_holds;
+}
+
+export async function fetchBookingGroupRecordsByBookingId(
+  bookingId,
+  client = pool,
+  { lockForUpdate = false } = {}
+) {
+  const lockClause = lockForUpdate ? 'FOR UPDATE OF group_member' : '';
+  const result = await client.query(
+    `SELECT group_member.*
+       FROM bookings AS group_member
+      WHERE group_member.booking_group_id = (
+              SELECT requested_booking.booking_group_id
+                FROM bookings AS requested_booking
+               WHERE requested_booking.id = $1
+            )
+      ORDER BY group_member.id ASC
+      ${lockClause}`,
+    [bookingId]
+  );
+  return result.rows;
 }
 
 export async function fetchEventAvailabilitySnapshot() {
@@ -95,7 +134,18 @@ export async function checkSeatAvailabilityBeforeBooking() {
   return snapshot;
 }
 
-export async function createBookingRecordWithActiveSeatHold(attendeeDetails) {
+export async function createBookingGroupWithActiveSeatHolds(
+  attendees,
+  sharedBookingDetails = {}
+) {
+  if (
+    !Array.isArray(attendees) ||
+    attendees.length < 1 ||
+    attendees.length > MAX_TICKETS_PER_BOOKING
+  ) {
+    throw new InvalidBookingTicketCountError(Array.isArray(attendees) ? attendees.length : 0);
+  }
+
   // Resolve before opening the transaction so the snapshot read does not hold
   // the seat-capacity lock on a second connection.
   const eventConfigurationSnapshot =
@@ -121,38 +171,51 @@ export async function createBookingRecordWithActiveSeatHold(attendeeDetails) {
     const activeHolds = await fetchActiveSeatHoldCount(client);
     const seatsHeld = confirmedCount + activeHolds;
     const seatsRemaining = Math.max(cap - seatsHeld, 0);
-    const isSoldOut = seatsRemaining <= 0;
 
-    if (isSoldOut) {
+    if (seatsRemaining < attendees.length) {
       throw new SoldOutError(seatsRemaining);
     }
 
-    const bookingReferenceCode = generateBookingReferenceCode();
-    const utmSourceValue = attendeeDetails.utm_source?.trim() || null;
+    const bookingGroupId = crypto.randomUUID();
+    const utmSourceValue = sharedBookingDetails.utm_source?.trim() || null;
+    const createdBookings = [];
 
-    const result = await client.query(
-      `INSERT INTO bookings
-         (ref, full_name, phone_number, email, utm_source, event_configuration_snapshot)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING *`,
-      [
-        bookingReferenceCode,
-        attendeeDetails.full_name,
-        attendeeDetails.phone_number,
-        attendeeDetails.email,
-        utmSourceValue,
-        JSON.stringify(eventConfigurationSnapshot),
-      ]
-    );
+    for (const attendeeDetails of attendees) {
+      const bookingReferenceCode = generateBookingReferenceCode();
+      const result = await client.query(
+        `INSERT INTO bookings
+           (ref, full_name, phone_number, email, utm_source,
+            event_configuration_snapshot, booking_group_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING *`,
+        [
+          bookingReferenceCode,
+          attendeeDetails.full_name,
+          attendeeDetails.phone_number,
+          attendeeDetails.email,
+          utmSourceValue,
+          JSON.stringify(eventConfigurationSnapshot),
+          bookingGroupId,
+        ]
+      );
+      createdBookings.push(result.rows[0]);
+    }
 
     await client.query('COMMIT');
-    return result.rows[0];
+    return createdBookings;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     throw error;
   } finally {
     client.release();
   }
+}
+
+export async function createBookingRecordWithActiveSeatHold(attendeeDetails) {
+  const createdBookings = await createBookingGroupWithActiveSeatHolds([attendeeDetails], {
+    utm_source: attendeeDetails.utm_source,
+  });
+  return createdBookings[0];
 }
 
 export async function fetchBookingRecordById(bookingId) {
@@ -219,40 +282,55 @@ export async function fetchBookingRecordsByAttendeeNameFragment(attendeeNameFrag
 // one place. A raw setter used to let an admin edit a paid booking back to
 // "pending", which released the seat without any refund record.
 export async function updateBookingStatus(bookingId, newBookingStatus) {
-  const currentBookingRecord = await fetchBookingRecordById(bookingId);
-  if (!currentBookingRecord) {
+  const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingId);
+  const requestedBookingRecord = bookingGroupRecords.find(
+    (bookingRecord) => Number(bookingRecord.id) === Number(bookingId)
+  );
+  if (!requestedBookingRecord) {
     throw new BookingNotFoundError(bookingId);
   }
 
-  if (currentBookingRecord.status === newBookingStatus) {
-    return currentBookingRecord;
+  if (bookingGroupRecords.every((bookingRecord) => bookingRecord.status === newBookingStatus)) {
+    return requestedBookingRecord;
   }
 
-  assertBookingStatusTransitionAllowed(currentBookingRecord.status, newBookingStatus);
+  for (const bookingRecord of bookingGroupRecords) {
+    if (bookingRecord.status !== newBookingStatus) {
+      assertBookingStatusTransitionAllowed(bookingRecord.status, newBookingStatus);
+    }
+  }
 
   const result = await pool.query(
     `UPDATE bookings
         SET status = $1, updated_at = now()
-      WHERE id = $2 AND status = $3
+      WHERE id = ANY($2::bigint[])
       RETURNING *`,
-    [newBookingStatus, bookingId, currentBookingRecord.status]
+    [newBookingStatus, bookingGroupRecords.map((bookingRecord) => bookingRecord.id)]
   );
 
-  if (!result.rows[0]) {
+  if (result.rows.length !== bookingGroupRecords.length) {
     throw new BookingStatusTransitionError(
-      currentBookingRecord.status,
+      requestedBookingRecord.status,
       newBookingStatus
     );
   }
 
-  return result.rows[0];
+  return (
+    result.rows.find((bookingRecord) => Number(bookingRecord.id) === Number(bookingId)) ??
+    result.rows[0]
+  );
 }
 
 export async function expireAllExpiredSeatHolds() {
   const result = await pool.query(
     `UPDATE bookings
         SET status = 'expired'
-      WHERE status = 'pending' AND expires_at <= now()
+      WHERE status = 'pending'
+        AND booking_group_id IN (
+          SELECT booking_group_id
+            FROM bookings
+           WHERE status = 'pending' AND expires_at <= now()
+        )
       RETURNING id`
   );
   return result.rows.length;
@@ -272,32 +350,62 @@ export async function confirmBookingSeatWithinClientCapacity(client, bookingId) 
     'SELECT confirmed_count, cap FROM seat_capacity WHERE id = $1 FOR UPDATE',
     [SEAT_CAPACITY_ROW_ID]
   );
+  if (!capacityLock.rows[0]) {
+    throw new Error('Seat capacity row is missing');
+  }
   const { confirmed_count: confirmedCount, cap } = capacityLock.rows[0];
 
-  const otherActiveHolds = await fetchActiveSeatHoldCount(client, bookingId);
+  const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingId, client, {
+    lockForUpdate: true,
+  });
+  if (
+    bookingGroupRecords.length === 0 ||
+    bookingGroupRecords.some(
+      (bookingRecord) => !['pending', 'expired'].includes(bookingRecord.status)
+    )
+  ) {
+    return { seatConfirmed: false, reason: 'BOOKING_NOT_CONFIRMABLE' };
+  }
+
+  const groupBookingIds = bookingGroupRecords.map((bookingRecord) => bookingRecord.id);
+  const otherActiveHolds = await fetchActiveSeatHoldCount(client, groupBookingIds);
   const seatsRemaining = cap - (confirmedCount + otherActiveHolds);
-  if (seatsRemaining <= 0) {
-    return { seatConfirmed: false, reason: 'NO_SEAT_AVAILABLE', seatsRemaining };
+  if (seatsRemaining < bookingGroupRecords.length) {
+    return { seatConfirmed: false, reason: 'NO_SEAT_AVAILABLE', seatsRemaining: Math.max(seatsRemaining, 0) };
   }
 
   const confirmedBookingResult = await client.query(
     `UPDATE bookings
         SET status = 'confirmed', updated_at = now()
-      WHERE id = $1 AND status IN ('pending', 'expired')
+      WHERE id = ANY($1::bigint[])
+        AND status IN ('pending', 'expired')
       RETURNING *`,
-    [bookingId]
+    [groupBookingIds]
   );
 
-  if (confirmedBookingResult.rows.length === 0) {
+  if (confirmedBookingResult.rows.length !== bookingGroupRecords.length) {
     return { seatConfirmed: false, reason: 'BOOKING_NOT_CONFIRMABLE' };
   }
 
-  return { seatConfirmed: true, bookingRecord: confirmedBookingResult.rows[0] };
+  const confirmedRequestedBooking =
+    confirmedBookingResult.rows.find((bookingRecord) => Number(bookingRecord.id) === Number(bookingId)) ??
+    confirmedBookingResult.rows[0];
+  return {
+    seatConfirmed: true,
+    bookingRecord: confirmedRequestedBooking,
+    bookingRecords: confirmedBookingResult.rows,
+  };
 }
 
 export function cancelBookingSeatWithinClient(client, bookingId) {
   return client.query(
-    "UPDATE bookings SET status = 'cancelled', updated_at = now() WHERE id = $1 RETURNING *",
+    `UPDATE bookings
+        SET status = 'cancelled', updated_at = now()
+      WHERE booking_group_id = (
+              SELECT booking_group_id FROM bookings WHERE id = $1
+            )
+        AND status <> 'cancelled'
+      RETURNING *`,
     [bookingId]
   );
 }
@@ -331,34 +439,72 @@ export async function confirmBookingSeatWithinCapacity(bookingId) {
 }
 
 export async function reactivateExpiredBookingSeatHold(bookingId) {
-  const bookingRecord = await fetchBookingRecordById(bookingId);
-  if (!bookingRecord) {
-    throw new BookingNotFoundError(bookingId);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const capacityLock = await client.query(
+      'SELECT confirmed_count, cap FROM seat_capacity WHERE id = $1 FOR UPDATE',
+      [SEAT_CAPACITY_ROW_ID]
+    );
+    if (!capacityLock.rows[0]) {
+      throw new Error('Seat capacity row is missing');
+    }
+    const { confirmed_count: confirmedCount, cap } = capacityLock.rows[0];
+
+    const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingId, client, {
+      lockForUpdate: true,
+    });
+    const requestedBookingRecord = bookingGroupRecords.find(
+      (bookingRecord) => Number(bookingRecord.id) === Number(bookingId)
+    );
+    if (!requestedBookingRecord) {
+      throw new BookingNotFoundError(bookingId);
+    }
+    if (bookingGroupRecords.some((bookingRecord) => bookingRecord.status !== 'expired')) {
+      throw new BookingNotExpiredError(bookingId);
+    }
+
+    const groupBookingIds = bookingGroupRecords.map((bookingRecord) => bookingRecord.id);
+    const otherActiveHolds = await fetchActiveSeatHoldCount(client, groupBookingIds);
+    const seatsRemaining = cap - (confirmedCount + otherActiveHolds);
+    if (seatsRemaining < bookingGroupRecords.length) {
+      throw new SoldOutError(Math.max(seatsRemaining, 0));
+    }
+
+    const result = await client.query(
+      `UPDATE bookings
+          SET status = 'pending',
+              expires_at = now() + make_interval(mins => $2),
+              updated_at = now()
+        WHERE id = ANY($1::bigint[])
+        RETURNING *`,
+      [groupBookingIds, BOOKING_HOLD_DURATION_MINUTES]
+    );
+
+    await client.query('COMMIT');
+    return (
+      result.rows.find((bookingRecord) => Number(bookingRecord.id) === Number(bookingId)) ??
+      result.rows[0] ??
+      null
+    );
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
   }
-  if (bookingRecord.status !== 'expired') {
-    throw new BookingNotExpiredError(bookingId);
-  }
-
-  await checkSeatAvailabilityBeforeBooking();
-
-  const result = await pool.query(
-    `UPDATE bookings
-        SET status = 'pending',
-            expires_at = now() + make_interval(mins => $2),
-            updated_at = now()
-      WHERE id = $1
-      RETURNING *`,
-    [bookingId, BOOKING_HOLD_DURATION_MINUTES]
-  );
-
-  return result.rows[0] ?? null;
 }
 
 // A Lipa Namba payer has already sent money by the time a receipt exists, so
 // the seat must stay reserved while an admin reviews the proof. The normal
 // 15-minute hold is too short for that manual step.
 export async function extendBookingSeatHoldForOfflinePaymentReview(bookingId) {
-  const bookingRecord = await fetchBookingRecordById(bookingId);
+  const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingId);
+  const bookingRecord = bookingGroupRecords.find(
+    (groupMemberRecord) => Number(groupMemberRecord.id) === Number(bookingId)
+  );
   if (!bookingRecord) {
     throw new BookingNotFoundError(bookingId);
   }
@@ -387,7 +533,9 @@ export async function extendBookingSeatHoldForOfflinePaymentReview(bookingId) {
     `UPDATE bookings
         SET expires_at = now() + make_interval(mins => $2),
             updated_at = now()
-      WHERE id = $1
+      WHERE booking_group_id = (
+              SELECT booking_group_id FROM bookings WHERE id = $1
+            )
         AND status = 'pending'
       RETURNING id`,
     [bookingId, OFFLINE_PAYMENT_REVIEW_HOLD_MINUTES]

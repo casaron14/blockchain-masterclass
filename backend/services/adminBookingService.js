@@ -4,6 +4,7 @@ import pool from '../config/db.js';
 
 import {
   fetchBookingRecordById,
+  fetchBookingGroupRecordsByBookingId,
   updateBookingStatus,
   confirmBookingSeatWithinCapacity,
   generateBookingReferenceCode,
@@ -158,7 +159,15 @@ export async function fetchAdminBookingList({ statusFilter, searchQuery } = {}) 
             td.attempt_count AS ticket_delivery_attempt_count,
             td.last_error AS ticket_delivery_last_error
        FROM bookings b
-       LEFT JOIN payments p ON p.booking_id = b.id
+       LEFT JOIN LATERAL (
+         SELECT payment_record.*
+           FROM bookings AS payment_booking
+           JOIN payments AS payment_record
+             ON payment_record.booking_id = payment_booking.id
+          WHERE payment_booking.booking_group_id = b.booking_group_id
+          ORDER BY payment_record.id ASC
+          LIMIT 1
+       ) p ON true
        LEFT JOIN offline_payment_receipts opr ON opr.payment_id = p.id
        LEFT JOIN referrers r ON r.referrer_code = b.utm_source
        LEFT JOIN ticket_deliveries td ON td.booking_id = b.id
@@ -309,17 +318,22 @@ export async function confirmAdminBookingRecord(
   bookingId,
   deliverTicket = deliverTicketForConfirmedBooking
 ) {
-  const bookingRecord = await fetchBookingRecordById(bookingId);
+  const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingId);
+  const bookingRecord = bookingGroupRecords.find(
+    (groupMemberRecord) => Number(groupMemberRecord.id) === Number(bookingId)
+  );
   if (!bookingRecord) {
     throw new BookingNotFoundError(bookingId);
   }
 
-  if (bookingRecord.status === 'cancelled') {
+  if (bookingGroupRecords.some((groupMemberRecord) => groupMemberRecord.status === 'cancelled')) {
     throw new BookingNotConfirmableError(bookingId);
   }
 
   const paymentRecord = await fetchPaymentRecordByBookingId(bookingId);
-  const bookingAlreadyConfirmed = bookingRecord.status === 'confirmed';
+  const bookingAlreadyConfirmed = bookingGroupRecords.every(
+    (groupMemberRecord) => groupMemberRecord.status === 'confirmed'
+  );
   const paymentAlreadyConfirmed = !paymentRecord || paymentRecord.status === 'confirmed';
 
   if (bookingAlreadyConfirmed && paymentAlreadyConfirmed) {
@@ -338,8 +352,11 @@ export async function confirmAdminBookingRecord(
       // Two admins can confirm the same booking at once. The second request
       // finds the seat already confirmed, which is not a failure: continue
       // with the payment and ticket instead of reporting the booking missing.
-      const refreshedBookingRecord = await fetchBookingRecordById(bookingId);
-      if (!refreshedBookingRecord || refreshedBookingRecord.status !== 'confirmed') {
+      const refreshedGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingId);
+      if (
+        refreshedGroupRecords.length === 0 ||
+        refreshedGroupRecords.some((groupMemberRecord) => groupMemberRecord.status !== 'confirmed')
+      ) {
         throw error;
       }
     }
@@ -350,12 +367,20 @@ export async function confirmAdminBookingRecord(
     await approveOfflinePaymentReceiptForConfirmedPayment(paymentRecord.id);
   }
 
-  const ticketDelivery = await deliverTicket(bookingId);
+  const ticketDeliveries = [];
+  for (const groupMemberRecord of bookingGroupRecords) {
+    ticketDeliveries.push(await deliverTicket(groupMemberRecord.id));
+  }
+  const ticketDeliveryIndex = bookingGroupRecords.findIndex(
+    (groupMemberRecord) => Number(groupMemberRecord.id) === Number(bookingId)
+  );
+  const ticketDelivery = ticketDeliveries[ticketDeliveryIndex] ?? ticketDeliveries[0] ?? null;
 
   return {
     booking: await fetchBookingRecordById(bookingId),
     payment: await fetchPaymentRecordByBookingId(bookingId),
     ticketDelivery,
+    ticketDeliveries,
     alreadyConfirmed: false,
   };
 }

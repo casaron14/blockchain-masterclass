@@ -4,12 +4,14 @@ import {
   PAYMENT_METHOD_AZAMPESA,
   PAYMENT_METHOD_USDT_BEP20,
   PAYMENT_METHOD_LIPANAMBA,
+  MAX_TICKETS_PER_BOOKING,
 } from '../../shared/eventConfig.js';
 
 export {
   PAYMENT_METHOD_AZAMPESA,
   PAYMENT_METHOD_USDT_BEP20,
   PAYMENT_METHOD_LIPANAMBA,
+  MAX_TICKETS_PER_BOOKING,
 };
 
 const primaryEventConfiguration = fetchPrimaryEventConfiguration();
@@ -87,6 +89,7 @@ export const defaultEventConfig = {
   location: primaryEventConfiguration.event.location,
   durationDays: primaryEventConfiguration.durationDays,
   seatHoldMinutes: primaryEventConfiguration.seatHoldMinutes,
+  maxTicketsPerBooking: primaryEventConfiguration.maxTicketsPerBooking,
   currency: primaryEventConfiguration.price.localCurrency,
   ticketPrice: primaryEventConfiguration.price.localAmount,
   regularTicketPrice: primaryEventConfiguration.price.regularLocalAmount,
@@ -163,6 +166,8 @@ export function buildEventConfigFromPayload(payload) {
       payload.durationDays ?? defaultEventConfig.durationDays,
     seatHoldMinutes:
       payload.seatHoldMinutes ?? defaultEventConfig.seatHoldMinutes,
+    maxTicketsPerBooking:
+      payload.maxTicketsPerBooking ?? defaultEventConfig.maxTicketsPerBooking,
     currency:
       priceDetails.localCurrency ||
       payload.currency ||

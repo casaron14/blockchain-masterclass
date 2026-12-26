@@ -219,7 +219,25 @@ export async function reissueDepositAddressForOrder(orderId, orderExpiryMinutes 
 }
 
 export async function fetchOrderByBookingId(bookingId) {
-  const result = await pool.query('SELECT * FROM orders WHERE booking_id = $1', [bookingId]);
+  const result = await pool.query(
+    `SELECT order_record.*
+       FROM orders AS order_record
+       JOIN bookings AS order_booking ON order_booking.id = order_record.booking_id
+       JOIN bookings AS requested_booking
+         ON requested_booking.booking_group_id = order_booking.booking_group_id
+      WHERE requested_booking.id = $1
+      ORDER BY
+        CASE order_record.status
+          WHEN 'paid' THEN 0
+          WHEN 'pending' THEN 1
+          WHEN 'swept' THEN 2
+          ELSE 3
+        END,
+        order_record.created_at DESC,
+        order_record.id DESC
+      LIMIT 1`,
+    [bookingId]
+  );
   return normalizeOrderRow(result.rows[0]);
 }
 

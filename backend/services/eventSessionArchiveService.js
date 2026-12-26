@@ -336,8 +336,13 @@ export async function fetchArchivedBookingsForEventSession(
             current_referrer.referrer_name
        FROM archive.bookings AS archived_booking
        LEFT JOIN archive.payments AS archived_payment
-         ON archived_payment.booking_id = archived_booking.id
-        AND archived_payment.archive_session_id = archived_booking.archive_session_id
+         ON archived_payment.archive_session_id = archived_booking.archive_session_id
+        AND archived_payment.booking_id = (
+          SELECT MIN(group_booking.id)
+            FROM archive.bookings AS group_booking
+           WHERE group_booking.archive_session_id = archived_booking.archive_session_id
+             AND group_booking.booking_group_id = archived_booking.booking_group_id
+        )
        LEFT JOIN archive.ticket_deliveries AS archived_ticket_delivery
          ON archived_ticket_delivery.booking_id = archived_booking.id
         AND archived_ticket_delivery.archive_session_id = archived_booking.archive_session_id

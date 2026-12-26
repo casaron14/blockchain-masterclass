@@ -5,7 +5,7 @@ import { resolveBscRpcUrl } from './rpcEndpointResolver.js';
 
 import { fetchPaymentRecordById } from './paymentService.js';
 
-import { confirmBookingSeatWithinClientCapacity } from './bookingService.js';
+import { confirmBookingSeatWithinClientCapacity, fetchBookingGroupRecordsByBookingId } from './bookingService.js';
 
 import { deliverTicketForConfirmedBooking } from './ticketDeliveryService.js';
 import {
@@ -476,19 +476,40 @@ async function deliverTicketAndReceiptAfterConfirmation({
 }) {
   const deliveryOutcome = { ticketDelivered: false, receiptDelivered: false };
 
-  const ticketDeliveryResult = await deliverTicket(bookingId, undefined, {
-    receiptRecord,
-    deliverReceiptEmail,
-    paymentSummary: {
-      txHash: confirmationOutcome.txHash,
-      amountPaidUsdt: confirmationOutcome.amountPaidUsdt,
-      blockNumber: confirmationOutcome.blockNumber,
-    },
-  });
+  const bookingGroupRecords = await fetchBookingGroupRecordsByBookingId(bookingId);
+  const groupBookingIds =
+    bookingGroupRecords.length > 0
+      ? bookingGroupRecords.map((bookingRecord) => bookingRecord.id)
+      : [bookingId];
+  const paymentSummary = {
+    txHash: confirmationOutcome.txHash,
+    amountPaidUsdt: confirmationOutcome.amountPaidUsdt,
+    blockNumber: confirmationOutcome.blockNumber,
+  };
 
-  deliveryOutcome.ticketDelivered = ticketDeliveryResult?.delivered === true;
-  deliveryOutcome.receiptDelivered = ticketDeliveryResult?.receipt?.delivered === true;
-  deliveryOutcome.ticketDeliveryResult = ticketDeliveryResult;
+  let primaryDeliveryResult = null;
+  const groupDeliveryResults = [];
+  for (const groupBookingId of groupBookingIds) {
+    const isPrimaryBooking = groupBookingId === groupBookingIds[0];
+    const ticketDeliveryResult = await deliverTicket(
+      groupBookingId,
+      undefined,
+      isPrimaryBooking
+        ? { receiptRecord, deliverReceiptEmail, paymentSummary }
+        : { paymentSummary }
+    );
+    groupDeliveryResults.push(ticketDeliveryResult);
+    if (isPrimaryBooking) {
+      primaryDeliveryResult = ticketDeliveryResult;
+    }
+  }
+
+  deliveryOutcome.ticketDelivered = groupDeliveryResults.some(
+    (ticketDeliveryResult) => ticketDeliveryResult?.delivered === true
+  );
+  deliveryOutcome.receiptDelivered = primaryDeliveryResult?.receipt?.delivered === true;
+  deliveryOutcome.ticketDeliveryResult = primaryDeliveryResult;
+  deliveryOutcome.ticketDeliveryResults = groupDeliveryResults;
 
   return deliveryOutcome;
 }
