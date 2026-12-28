@@ -10,6 +10,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useEvent } from '@/context/EventContext';
 import { SUPPORTED_PAYMENT_METHODS } from '@/lib/eventConfig';
 import { formatLocalPrice } from '@/lib/eventFormat';
+import { resolveExpectedPaymentAmountForBookingGroup } from '@/lib/paymentAmountDisplay';
 import { usePaymentOverviewPolling } from '@/lib/usePaymentOverviewPolling';
 import { isPaymentStatusTerminal } from '@/lib/paymentStatus';
 import {
@@ -35,11 +36,12 @@ const SUPPORTED_RECEIPT_MIME_TYPES = [
 export default function PaymentConfirmationFlow({ paymentPublicToken }) {
   const { t } = useLanguage();
   const { eventConfig } = useEvent();
-  const { currency, ticketPrice, cryptoCurrency, cryptoNetwork } = eventConfig;
+  const { currency, ticketPrice, cryptoAmount, cryptoCurrency, cryptoNetwork } = eventConfig;
 
   const {
     paymentOverview,
     bookingRecord,
+    bookingRecords,
     loadError,
     refreshPaymentOverview,
     refreshBookingRecord,
@@ -49,7 +51,8 @@ export default function PaymentConfirmationFlow({ paymentPublicToken }) {
   const [receiptUploadError, setReceiptUploadError] = useState(null);
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
   const [isOfflineSeatHoldActive, setIsOfflineSeatHoldActive] = useState(null);
-  const [isDownloadingTicket, setIsDownloadingTicket] = useState(false);
+  const [downloadingBookingReferenceCode, setDownloadingBookingReferenceCode] =
+    useState(null);
   const [downloadError, setDownloadError] = useState(null);
   const receiptFileInputRef = useRef(null);
 
@@ -57,7 +60,6 @@ export default function PaymentConfirmationFlow({ paymentPublicToken }) {
   const offlinePaymentReceipt = paymentOverview?.offlineReceipt ?? null;
   const settlementSummary = paymentOverview?.settlement ?? null;
 
-  const attendeeFullName = bookingRecord?.full_name ?? '';
   const bookingReferenceCode = bookingRecord?.ref ?? '';
   const parsedBookingExpiresAtMs = bookingRecord?.expires_at
     ? Date.parse(bookingRecord.expires_at)
@@ -75,6 +77,16 @@ export default function PaymentConfirmationFlow({ paymentPublicToken }) {
   // attendee sees a button that is guaranteed to fail.
   const canDownloadTicket =
     isPaymentConfirmed && bookingRecord?.status === 'confirmed';
+  const paymentBookingCount = bookingRecords.length > 0 ? bookingRecords.length : 1;
+  const isUsdtPayment = paymentMethod === SUPPORTED_PAYMENT_METHODS.usdt_bep20;
+  const expectedPaymentAmount = resolveExpectedPaymentAmountForBookingGroup(
+    paymentRecord,
+    paymentBookingCount,
+    isUsdtPayment ? Number(cryptoAmount) : Number(ticketPrice)
+  );
+  const expectedLocalAmount = isUsdtPayment
+    ? Number(ticketPrice) * paymentBookingCount
+    : expectedPaymentAmount;
 
   const isOfflinePaymentAwaitingReview =
     paymentMethod === SUPPORTED_PAYMENT_METHODS.lipanamba &&
@@ -141,18 +153,18 @@ export default function PaymentConfirmationFlow({ paymentPublicToken }) {
     }
   }
 
-  async function handleDownloadTicket() {
-    if (!bookingReferenceCode) {
+  async function handleDownloadTicket(ticketReferenceCode) {
+    if (!ticketReferenceCode) {
       return;
     }
-    setIsDownloadingTicket(true);
+    setDownloadingBookingReferenceCode(ticketReferenceCode);
     setDownloadError(null);
     try {
-      await triggerTicketPdfDownload(bookingReferenceCode);
+      await triggerTicketPdfDownload(ticketReferenceCode);
     } catch (error) {
       setDownloadError(error.message || t('payment.downloadTicketFailed'));
     } finally {
-      setIsDownloadingTicket(false);
+      setDownloadingBookingReferenceCode(null);
     }
   }
 
@@ -174,19 +186,20 @@ export default function PaymentConfirmationFlow({ paymentPublicToken }) {
       <h2 className="card__title">{t('payment.confirmPageTitle')}</h2>
       <p className="muted">{t('payment.confirmPageLede')}</p>
 
-      {(attendeeFullName || bookingReferenceCode) && (
+      {bookingRecords.length > 0 && (
         <div className="detail-list payment-attendee-details">
-          {attendeeFullName && (
-            <p>
-              <strong>{t('payment.attendeeLabel')}:</strong> {attendeeFullName}
-            </p>
-          )}
-          {bookingReferenceCode && (
-            <p>
+          {bookingRecords.map((bookingRow, bookingIndex) => (
+            <p key={bookingRow.ref ?? bookingIndex}>
+              {bookingRow.full_name && (
+                <>
+                  <strong>{t('payment.attendeeLabel')}:</strong> {bookingRow.full_name}
+                  {' · '}
+                </>
+              )}
               <strong>{t('payment.bookingReferenceLabel')}:</strong>{' '}
-              <code className="payment-booking-reference-code">{bookingReferenceCode}</code>
+              <code className="payment-booking-reference-code">{bookingRow.ref}</code>
             </p>
-          )}
+          ))}
         </div>
       )}
 
@@ -197,17 +210,34 @@ export default function PaymentConfirmationFlow({ paymentPublicToken }) {
           </p>
           <p className="muted">{t('payment.confirmedTicketNote')}</p>
           {canDownloadTicket ? (
-            <LoadingButton
-              type="button"
-              className="btn btn-primary"
-              spinnerColor="#f2ede3"
-              autoLoading={false}
-              loading={isDownloadingTicket}
-              loadingLabel={t('loadingStates.downloadingTicket')}
-              onClick={handleDownloadTicket}
-            >
-              {t('payment.downloadTicket')}
-            </LoadingButton>
+            <div className="payment-ticket-downloads">
+              {bookingRecords.map((bookingRow, bookingIndex) => (
+                <div
+                  className="payment-ticket-download-row"
+                  key={bookingRow.ref ?? bookingIndex}
+                >
+                  <p>
+                    <strong>{bookingRow.full_name}</strong>{' '}
+                    <code className="payment-booking-reference-code">{bookingRow.ref}</code>
+                  </p>
+                  {bookingRow.status === 'confirmed' ? (
+                    <LoadingButton
+                      type="button"
+                      className="btn btn-primary"
+                      spinnerColor="#f2ede3"
+                      autoLoading={false}
+                      loading={downloadingBookingReferenceCode === bookingRow.ref}
+                      loadingLabel={t('loadingStates.downloadingTicket')}
+                      onClick={() => handleDownloadTicket(bookingRow.ref)}
+                    >
+                      {t('payment.downloadTicket')}
+                    </LoadingButton>
+                  ) : (
+                    <p className="muted">{t('payment.ticketNotReadyYet')}</p>
+                  )}
+                </div>
+              ))}
+            </div>
           ) : (
             <p className="muted">{t('payment.ticketNotReadyYet')}</p>
           )}
@@ -244,7 +274,7 @@ export default function PaymentConfirmationFlow({ paymentPublicToken }) {
               <p>
                 {t('payment.confirmReceiptPrompt', {
                   currency,
-                  price: formatLocalPrice(ticketPrice),
+                  price: formatLocalPrice(expectedLocalAmount),
                 })}
               </p>
 

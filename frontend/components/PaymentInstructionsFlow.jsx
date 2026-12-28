@@ -8,7 +8,8 @@ import { initiateUsdtPayment } from '@/lib/api';
 import { useLanguage } from '@/context/LanguageContext';
 import { useEvent } from '@/context/EventContext';
 import { SUPPORTED_PAYMENT_METHODS } from '@/lib/eventConfig';
-import { formatLocalPrice } from '@/lib/eventFormat';
+import { formatCryptoAmount, formatLocalPrice } from '@/lib/eventFormat';
+import { resolveExpectedPaymentAmountForBookingGroup } from '@/lib/paymentAmountDisplay';
 import { usePaymentOverviewPolling } from '@/lib/usePaymentOverviewPolling';
 import { isPaymentStatusTerminal } from '@/lib/paymentStatus';
 import { buildPaymentConfirmationPageUrlForPaymentPublicToken } from '@/lib/siteRoutes';
@@ -68,7 +69,7 @@ export default function PaymentInstructionsFlow({ paymentPublicToken }) {
   } = eventConfig;
   const router = useRouter();
 
-  const { paymentOverview, bookingRecord, loadError } = usePaymentOverviewPolling({
+  const { paymentOverview, bookingRecord, bookingRecords, loadError } = usePaymentOverviewPolling({
     paymentPublicToken,
   });
   const paymentRecord = paymentOverview?.payment ?? null;
@@ -81,16 +82,29 @@ export default function PaymentInstructionsFlow({ paymentPublicToken }) {
   const [statusTone, setStatusTone] = useState('info');
   const hasRequestedUsdtInstructionsRef = useRef(false);
 
+  const paymentBookingCount = bookingRecords.length > 0 ? bookingRecords.length : 1;
+  const isUsdtPayment =
+    paymentRecord?.payment_method === SUPPORTED_PAYMENT_METHODS.usdt_bep20;
+  const expectedPaymentAmount = resolveExpectedPaymentAmountForBookingGroup(
+    paymentRecord,
+    paymentBookingCount,
+    isUsdtPayment ? Number(cryptoAmount) : Number(ticketPrice)
+  );
+  const expectedLocalAmount = isUsdtPayment
+    ? Number(ticketPrice) * paymentBookingCount
+    : expectedPaymentAmount;
+  const expectedCryptoAmount = isUsdtPayment
+    ? expectedPaymentAmount
+    : Number(cryptoAmount) * paymentBookingCount;
+
   const paymentLabelParams = {
     currency,
-    price: formatLocalPrice(ticketPrice),
+    price: formatLocalPrice(expectedLocalAmount),
     crypto: cryptoCurrency,
     network: cryptoNetwork,
-    amount: cryptoAmount,
+    amount: formatCryptoAmount(expectedCryptoAmount),
   };
 
-  const attendeeFullName = bookingRecord?.full_name ?? '';
-  const bookingReferenceCode = bookingRecord?.ref ?? '';
   const parsedBookingExpiresAtMs = bookingRecord?.expires_at
     ? Date.parse(bookingRecord.expires_at)
     : null;
@@ -243,19 +257,20 @@ export default function PaymentInstructionsFlow({ paymentPublicToken }) {
         </p>
       )}
 
-      {(attendeeFullName || bookingReferenceCode) && (
+      {bookingRecords.length > 0 && (
         <div className="detail-list payment-attendee-details">
-          {attendeeFullName && (
-            <p>
-              <strong>{t('payment.attendeeLabel')}:</strong> {attendeeFullName}
-            </p>
-          )}
-          {bookingReferenceCode && (
-            <p>
+          {bookingRecords.map((bookingRow, bookingIndex) => (
+            <p key={bookingRow.ref ?? bookingIndex}>
+              {bookingRow.full_name && (
+                <>
+                  <strong>{t('payment.attendeeLabel')}:</strong> {bookingRow.full_name}
+                  {' · '}
+                </>
+              )}
               <strong>{t('payment.bookingReferenceLabel')}:</strong>{' '}
-              <code className="payment-booking-reference-code">{bookingReferenceCode}</code>
+              <code className="payment-booking-reference-code">{bookingRow.ref}</code>
             </p>
-          )}
+          ))}
         </div>
       )}
 
@@ -313,7 +328,8 @@ export default function PaymentInstructionsFlow({ paymentPublicToken }) {
                 </button>
               </div>
               <p>
-                <strong>{t('payment.usdtAmount')}:</strong> {cryptoAmount} {cryptoCurrency}
+                <strong>{t('payment.usdtAmount')}:</strong>{' '}
+                {formatCryptoAmount(expectedPaymentAmount)} {cryptoCurrency}
               </p>
             </div>
           </div>
@@ -363,7 +379,7 @@ export default function PaymentInstructionsFlow({ paymentPublicToken }) {
             </p>
             <p>
               <strong>{t('payment.lipanambaAmountLabel')}:</strong>{' '}
-              {formatLocalPrice(ticketPrice)} {currency}
+              {formatLocalPrice(expectedPaymentAmount)} {currency}
             </p>
           </div>
 

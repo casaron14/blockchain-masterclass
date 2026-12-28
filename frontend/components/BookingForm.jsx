@@ -24,15 +24,48 @@ import { useEvent } from '@/context/EventContext';
 import LoadingButton from '@/components/LoadingButton';
 import TurnstileWidget, { isTurnstileEnabled } from '@/components/TurnstileWidget';
 import { buildPaymentPageUrlForPaymentPublicToken } from '@/lib/siteRoutes';
+import { formatLocalPrice } from '@/lib/eventFormat';
+import { MAX_TICKETS_PER_BOOKING } from '@/lib/eventConfig';
 import {
-  buildSanitizedAttendeePayload,
+  buildSanitizedAttendeesPayload,
   normalizeFullNameForBooking,
   sanitizeAttendeeFieldValue,
   sanitizeAttendeeFieldValueDuringInput,
-  validateBookingFormInput,
+  validateBookingGroupFormInput,
   validateSingleBookingFormField,
   FULL_NAME_MAX_LENGTH,
 } from '@/lib/attendeeFormValidation';
+
+function createEmptyAttendeeDetails() {
+  return {
+    full_name: '',
+    phone_number: '',
+    email: '',
+  };
+}
+
+function sanitizeStoredAttendeeDetails(attendeeRecord) {
+  return {
+    full_name: sanitizeAttendeeFieldValue('full_name', attendeeRecord?.full_name),
+    phone_number: sanitizeAttendeeFieldValue('phone_number', attendeeRecord?.phone_number),
+    email: sanitizeAttendeeFieldValue('email', attendeeRecord?.email),
+  };
+}
+
+function loadStoredAttendeeDetailsList(storedRecord, maxTicketsPerBooking) {
+  if (!storedRecord) {
+    return [createEmptyAttendeeDetails()];
+  }
+  const storedAttendeeRecords = Array.isArray(storedRecord.attendees)
+    ? storedRecord.attendees
+    : [storedRecord];
+  const sanitizedAttendees = storedAttendeeRecords
+    .slice(0, maxTicketsPerBooking)
+    .map(sanitizeStoredAttendeeDetails);
+  return sanitizedAttendees.length > 0
+    ? sanitizedAttendees
+    : [createEmptyAttendeeDetails()];
+}
 
 export default function BookingForm() {
   const { t } = useLanguage();
@@ -45,14 +78,17 @@ export default function BookingForm() {
     cryptoCurrency,
     cryptoNetwork,
     seatHoldMinutes,
+    currency,
+    ticketPrice,
+    maxTicketsPerBooking,
   } = eventConfig;
+  const resolvedMaxTicketsPerBooking =
+    maxTicketsPerBooking ?? MAX_TICKETS_PER_BOOKING;
   const router = useRouter();
 
-  const [attendeeDetails, setAttendeeDetails] = useState({
-    full_name: '',
-    phone_number: '',
-    email: '',
-  });
+  const [attendeeDetailsList, setAttendeeDetailsList] = useState(() => [
+    createEmptyAttendeeDetails(),
+  ]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
   const [activeBookingId, setActiveBookingId] = useState(null);
   const [activePaymentPublicToken, setActivePaymentPublicToken] = useState(null);
@@ -66,14 +102,9 @@ export default function BookingForm() {
   useEffect(() => {
     const storedBookingDraft = fetchStoredBookingDraft(slug);
     if (storedBookingDraft) {
-      setAttendeeDetails({
-        full_name: sanitizeAttendeeFieldValue('full_name', storedBookingDraft.full_name),
-        phone_number: sanitizeAttendeeFieldValue(
-          'phone_number',
-          storedBookingDraft.phone_number
-        ),
-        email: sanitizeAttendeeFieldValue('email', storedBookingDraft.email),
-      });
+      setAttendeeDetailsList(
+        loadStoredAttendeeDetailsList(storedBookingDraft, resolvedMaxTicketsPerBooking)
+      );
       setSelectedPaymentMethod(
         paymentMethods.some(
           (paymentMethodOption) => paymentMethodOption.key === storedBookingDraft.payment_method
@@ -86,16 +117,11 @@ export default function BookingForm() {
 
     const storedAttendeeProfile = fetchStoredAttendeeProfile();
     if (storedAttendeeProfile) {
-      setAttendeeDetails({
-        full_name: sanitizeAttendeeFieldValue('full_name', storedAttendeeProfile.full_name),
-        phone_number: sanitizeAttendeeFieldValue(
-          'phone_number',
-          storedAttendeeProfile.phone_number
-        ),
-        email: sanitizeAttendeeFieldValue('email', storedAttendeeProfile.email),
-      });
+      setAttendeeDetailsList(
+        loadStoredAttendeeDetailsList(storedAttendeeProfile, resolvedMaxTicketsPerBooking)
+      );
     }
-  }, [slug]);
+  }, [slug, resolvedMaxTicketsPerBooking]);
 
   useEffect(() => {
     const storedBooking = fetchStoredBookingRecord(slug);
@@ -116,63 +142,96 @@ export default function BookingForm() {
     setActivePaymentPublicToken(fetchStoredPaymentPublicToken(slug) ?? null);
   }, [slug]);
 
-  function persistAttendeeDraft(nextAttendeeDetails, nextPaymentMethod) {
+  function persistAttendeeDraft(nextAttendeeDetailsList, nextPaymentMethod) {
+    const primaryAttendee = nextAttendeeDetailsList[0] ?? createEmptyAttendeeDetails();
     const savedDraft = {
-      full_name: nextAttendeeDetails.full_name,
-      phone_number: nextAttendeeDetails.phone_number,
-      email: nextAttendeeDetails.email,
+      attendees: nextAttendeeDetailsList,
+      full_name: primaryAttendee.full_name,
+      phone_number: primaryAttendee.phone_number,
+      email: primaryAttendee.email,
       payment_method: nextPaymentMethod,
     };
-    if (Object.values(savedDraft).every((value) => value === '' || value === null)) {
+    const hasDraftContent =
+      nextAttendeeDetailsList.some((attendeeDetails) =>
+        Object.values(attendeeDetails).some((value) => value !== '' && value !== null)
+      ) ||
+      nextPaymentMethod !== null;
+    if (!hasDraftContent) {
       clearStoredBookingDraft(slug);
     } else {
       storeBookingDraftLocally(slug, savedDraft);
     }
 
     const nextAttendeeProfile = {
-      full_name: nextAttendeeDetails.full_name,
-      phone_number: nextAttendeeDetails.phone_number,
-      email: nextAttendeeDetails.email,
+      ...primaryAttendee,
+      attendees: nextAttendeeDetailsList,
     };
     if (
-      Object.values(nextAttendeeProfile).some(
-        (profileValue) => profileValue !== '' && profileValue !== null
+      nextAttendeeDetailsList.some((attendeeDetails) =>
+        Object.values(attendeeDetails).some(
+          (profileValue) => profileValue !== '' && profileValue !== null
+        )
       )
     ) {
       storeAttendeeProfileLocally(nextAttendeeProfile);
     }
   }
 
-  function updateField(fieldName, fieldValue) {
+  function clearAttendeeFieldValidationError(attendeeIndex, fieldName) {
+    setValidationErrors((previousValidationErrors) => {
+      if (!previousValidationErrors.attendees?.[attendeeIndex]?.[fieldName]) {
+        return previousValidationErrors;
+      }
+      const nextAttendeeErrors = previousValidationErrors.attendees.map(
+        (attendeeErrors, currentIndex) => {
+          if (currentIndex !== attendeeIndex) {
+            return attendeeErrors;
+          }
+          const updatedAttendeeErrors = { ...attendeeErrors };
+          delete updatedAttendeeErrors[fieldName];
+          return updatedAttendeeErrors;
+        }
+      );
+      const nextValidationErrors = {
+        ...previousValidationErrors,
+        attendees: nextAttendeeErrors,
+      };
+      if (!nextAttendeeErrors.some((errors) => Object.keys(errors).length > 0)) {
+        delete nextValidationErrors.attendees;
+      }
+      return nextValidationErrors;
+    });
+  }
+
+  function updateAttendeeField(attendeeIndex, fieldName, fieldValue) {
     const sanitizedFieldValue = sanitizeAttendeeFieldValueDuringInput(
       fieldName,
       fieldValue
     );
-    const nextAttendeeDetails = {
-      ...attendeeDetails,
-      [fieldName]: sanitizedFieldValue,
-    };
-    setAttendeeDetails(nextAttendeeDetails);
-    persistAttendeeDraft(nextAttendeeDetails, selectedPaymentMethod);
-
-    if (validationErrors[fieldName]) {
-      const nextValidationErrors = { ...validationErrors };
-      delete nextValidationErrors[fieldName];
-      setValidationErrors(nextValidationErrors);
-    }
+    const nextAttendeeDetailsList = attendeeDetailsList.map(
+      (attendeeDetails, currentIndex) =>
+        currentIndex === attendeeIndex
+          ? { ...attendeeDetails, [fieldName]: sanitizedFieldValue }
+          : attendeeDetails
+    );
+    setAttendeeDetailsList(nextAttendeeDetailsList);
+    persistAttendeeDraft(nextAttendeeDetailsList, selectedPaymentMethod);
+    clearAttendeeFieldValidationError(attendeeIndex, fieldName);
   }
 
-  function handleFieldBlur(fieldName, fieldValue) {
+  function handleAttendeeFieldBlur(attendeeIndex, fieldName, fieldValue) {
     let normalizedFieldValue = fieldValue;
     if (fieldName === 'full_name') {
       normalizedFieldValue = normalizeFullNameForBooking(fieldValue);
       if (normalizedFieldValue !== fieldValue) {
-        const nextAttendeeDetails = {
-          ...attendeeDetails,
-          full_name: normalizedFieldValue,
-        };
-        setAttendeeDetails(nextAttendeeDetails);
-        persistAttendeeDraft(nextAttendeeDetails, selectedPaymentMethod);
+        const nextAttendeeDetailsList = attendeeDetailsList.map(
+          (attendeeDetails, currentIndex) =>
+            currentIndex === attendeeIndex
+              ? { ...attendeeDetails, full_name: normalizedFieldValue }
+              : attendeeDetails
+        );
+        setAttendeeDetailsList(nextAttendeeDetailsList);
+        persistAttendeeDraft(nextAttendeeDetailsList, selectedPaymentMethod);
       }
     }
 
@@ -181,16 +240,73 @@ export default function BookingForm() {
       normalizedFieldValue,
       t
     );
-    const nextValidationErrors = { ...validationErrors, ...fieldErrors };
-    if (Object.keys(fieldErrors).length === 0) {
-      delete nextValidationErrors[fieldName];
+    setValidationErrors((previousValidationErrors) => {
+      const nextAttendeeErrors = attendeeDetailsList.map(
+        (_, currentIndex) => ({
+          ...(previousValidationErrors.attendees?.[currentIndex] ?? {}),
+        })
+      );
+      const mergedAttendeeErrors = {
+        ...nextAttendeeErrors[attendeeIndex],
+        ...fieldErrors,
+      };
+      if (Object.keys(fieldErrors).length === 0) {
+        delete mergedAttendeeErrors[fieldName];
+      }
+      nextAttendeeErrors[attendeeIndex] = mergedAttendeeErrors;
+      const nextValidationErrors = {
+        ...previousValidationErrors,
+        attendees: nextAttendeeErrors,
+      };
+      if (!nextAttendeeErrors.some((errors) => Object.keys(errors).length > 0)) {
+        delete nextValidationErrors.attendees;
+      }
+      return nextValidationErrors;
+    });
+  }
+
+  function addAttendeeTicket() {
+    if (attendeeDetailsList.length >= resolvedMaxTicketsPerBooking) {
+      return;
     }
-    setValidationErrors(nextValidationErrors);
+    const nextAttendeeDetailsList = [
+      ...attendeeDetailsList,
+      createEmptyAttendeeDetails(),
+    ];
+    setAttendeeDetailsList(nextAttendeeDetailsList);
+    persistAttendeeDraft(nextAttendeeDetailsList, selectedPaymentMethod);
+  }
+
+  function removeAttendeeTicket(attendeeIndex) {
+    if (attendeeDetailsList.length <= 1) {
+      return;
+    }
+    const nextAttendeeDetailsList = attendeeDetailsList.filter(
+      (_, currentIndex) => currentIndex !== attendeeIndex
+    );
+    setAttendeeDetailsList(nextAttendeeDetailsList);
+    persistAttendeeDraft(nextAttendeeDetailsList, selectedPaymentMethod);
+    setValidationErrors((previousValidationErrors) => {
+      if (!previousValidationErrors.attendees) {
+        return previousValidationErrors;
+      }
+      const nextAttendeeErrors = previousValidationErrors.attendees.filter(
+        (_, currentIndex) => currentIndex !== attendeeIndex
+      );
+      const nextValidationErrors = {
+        ...previousValidationErrors,
+        attendees: nextAttendeeErrors,
+      };
+      if (!nextAttendeeErrors.some((errors) => Object.keys(errors).length > 0)) {
+        delete nextValidationErrors.attendees;
+      }
+      return nextValidationErrors;
+    });
   }
 
   function updatePaymentMethod(methodKey) {
     setSelectedPaymentMethod(methodKey);
-    persistAttendeeDraft(attendeeDetails, methodKey);
+    persistAttendeeDraft(attendeeDetailsList, methodKey);
     if (validationErrors.payment_method) {
       const nextValidationErrors = { ...validationErrors };
       delete nextValidationErrors.payment_method;
@@ -199,8 +315,8 @@ export default function BookingForm() {
   }
 
   function validateForm() {
-    return validateBookingFormInput(
-      attendeeDetails,
+    return validateBookingGroupFormInput(
+      attendeeDetailsList,
       selectedPaymentMethod,
       t
     );
@@ -228,16 +344,19 @@ export default function BookingForm() {
     setIsSubmitting(true);
     try {
       const referralUtmSource = fetchStoredReferralSource(slug);
-      const sanitizedAttendeePayload = buildSanitizedAttendeePayload(attendeeDetails);
+      const sanitizedAttendeesPayload = buildSanitizedAttendeesPayload(
+        attendeeDetailsList
+      );
       const createdBookingResult = await createBookingRecord(
         {
-          ...sanitizedAttendeePayload,
+          attendees: sanitizedAttendeesPayload,
           ...(referralUtmSource ? { utm_source: referralUtmSource } : {}),
         },
         slug,
         turnstileToken
       );
-      const createdBooking = createdBookingResult.booking;
+      const createdBooking =
+        createdBookingResult.booking ?? createdBookingResult.bookings?.[0];
 
       storeBookingRecordLocally(slug, createdBooking);
       clearStoredReferralSource(slug);
@@ -259,7 +378,10 @@ export default function BookingForm() {
 
       storePaymentPublicTokenLocally(slug, createdPaymentResult.payment.public_token);
       clearStoredBookingDraft(slug);
-      storeAttendeeProfileLocally(sanitizedAttendeePayload);
+      storeAttendeeProfileLocally({
+        ...sanitizedAttendeesPayload[0],
+        attendees: sanitizedAttendeesPayload,
+      });
 
       router.push(
         buildPaymentPageUrlForPaymentPublicToken(createdPaymentResult.payment.public_token)
@@ -277,8 +399,17 @@ export default function BookingForm() {
         setSubmitError(t('booking.errors.turnstileFailed'));
       } else if (errorCode === 'TURNSTILE_VERIFICATION_UNAVAILABLE') {
         setSubmitError(t('booking.errors.turnstileUnavailable'));
-      } else if (error.responseBody?.error) {
-        setSubmitError(error.responseBody.error);
+      } else if (errorCode === 'INVALID_TICKET_COUNT') {
+        setSubmitError(
+          t('booking.errors.maxTickets', { max: resolvedMaxTicketsPerBooking })
+        );
+      } else if (
+        errorCode === 'SOLD_OUT' ||
+        error.responseBody?.seatsRemaining !== undefined
+      ) {
+        setSubmitError(t('booking.errors.soldOut'));
+      } else if (errorCode) {
+        setSubmitError(t('booking.errors.generic'));
       } else {
         setSubmitError(t('booking.errors.generic'));
       }
@@ -326,6 +457,7 @@ export default function BookingForm() {
   }
 
   const hasActiveBooking = Boolean(activeBookingId);
+  const combinedLocalTotal = Number(ticketPrice) * attendeeDetailsList.length;
 
   return (
     <>
@@ -357,64 +489,141 @@ export default function BookingForm() {
       )}
 
       <form className="form" onSubmit={handleSubmit} noValidate>
-        <label className="field">
-          <span>{t('booking.fullName')}</span>
-          <input
-            type="text"
-            value={attendeeDetails.full_name}
-            onChange={(e) => updateField('full_name', e.target.value)}
-            onBlur={(e) => handleFieldBlur('full_name', e.target.value)}
-            autoComplete="name"
-            maxLength={FULL_NAME_MAX_LENGTH}
-            aria-invalid={Boolean(validationErrors.full_name)}
-            aria-describedby="fullNameFieldError"
-          />
-          {validationErrors.full_name && (
-            <span className="field-error" id="fullNameFieldError" role="alert">
-              {validationErrors.full_name}
-            </span>
-          )}
-        </label>
+        {attendeeDetailsList.map((attendeeDetails, attendeeIndex) => {
+          const attendeeErrors = validationErrors.attendees?.[attendeeIndex] ?? {};
+          const fieldIdPrefix = `attendee-${attendeeIndex}`;
+          return (
+            <section className="attendee-ticket" key={fieldIdPrefix}>
+              <div className="attendee-ticket__header">
+                <h3 className="attendee-ticket__title">
+                  {t('booking.ticketLabel', { number: attendeeIndex + 1 })}
+                </h3>
+                {attendeeDetailsList.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary attendee-ticket__remove"
+                    onClick={() => removeAttendeeTicket(attendeeIndex)}
+                  >
+                    {t('booking.removeTicket')}
+                  </button>
+                )}
+              </div>
 
-        <label className="field">
-          <span>{t('booking.email')}</span>
-          <input
-            type="email"
-            value={attendeeDetails.email}
-            onChange={(e) => updateField('email', e.target.value)}
-            onBlur={(e) => handleFieldBlur('email', e.target.value)}
-            autoComplete="email"
-            maxLength="254"
-            aria-invalid={Boolean(validationErrors.email)}
-            aria-describedby="emailFieldError"
-          />
-          {validationErrors.email && (
-            <span className="field-error" id="emailFieldError" role="alert">
-              {validationErrors.email}
-            </span>
-          )}
-        </label>
+              <label className="field">
+                <span>{t('booking.fullName')}</span>
+                <input
+                  type="text"
+                  value={attendeeDetails.full_name}
+                  onChange={(e) =>
+                    updateAttendeeField(attendeeIndex, 'full_name', e.target.value)
+                  }
+                  onBlur={(e) =>
+                    handleAttendeeFieldBlur(
+                      attendeeIndex,
+                      'full_name',
+                      e.target.value
+                    )
+                  }
+                  autoComplete={attendeeIndex === 0 ? 'name' : 'off'}
+                  maxLength={FULL_NAME_MAX_LENGTH}
+                  aria-invalid={Boolean(attendeeErrors.full_name)}
+                  aria-describedby={`${fieldIdPrefix}-full-name-error`}
+                />
+                {attendeeErrors.full_name && (
+                  <span
+                    className="field-error"
+                    id={`${fieldIdPrefix}-full-name-error`}
+                    role="alert"
+                  >
+                    {attendeeErrors.full_name}
+                  </span>
+                )}
+              </label>
 
-        <label className="field">
-          <span>{t('booking.phoneNumber')}</span>
-          <input
-            type="tel"
-            inputMode="tel"
-            value={attendeeDetails.phone_number}
-            onChange={(e) => updateField('phone_number', e.target.value)}
-            onBlur={(e) => handleFieldBlur('phone_number', e.target.value)}
-            placeholder={phonePlaceholder}
-            autoComplete="tel"
-            maxLength="16"
-            aria-invalid={Boolean(validationErrors.phone_number)}
-            aria-describedby="phoneNumberFieldError"
-          />
-          {validationErrors.phone_number && (
-            <span className="field-error" id="phoneNumberFieldError" role="alert">
-              {validationErrors.phone_number}
-            </span>
-          )}
-        </label>
+              <label className="field">
+                <span>{t('booking.email')}</span>
+                <input
+                  type="email"
+                  value={attendeeDetails.email}
+                  onChange={(e) =>
+                    updateAttendeeField(attendeeIndex, 'email', e.target.value)
+                  }
+                  onBlur={(e) =>
+                    handleAttendeeFieldBlur(attendeeIndex, 'email', e.target.value)
+                  }
+                  autoComplete={attendeeIndex === 0 ? 'email' : 'off'}
+                  maxLength="254"
+                  aria-invalid={Boolean(attendeeErrors.email)}
+                  aria-describedby={`${fieldIdPrefix}-email-error`}
+                />
+                {attendeeErrors.email && (
+                  <span
+                    className="field-error"
+                    id={`${fieldIdPrefix}-email-error`}
+                    role="alert"
+                  >
+                    {attendeeErrors.email}
+                  </span>
+                )}
+              </label>
+
+              <label className="field">
+                <span>{t('booking.phoneNumber')}</span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={attendeeDetails.phone_number}
+                  onChange={(e) =>
+                    updateAttendeeField(attendeeIndex, 'phone_number', e.target.value)
+                  }
+                  onBlur={(e) =>
+                    handleAttendeeFieldBlur(
+                      attendeeIndex,
+                      'phone_number',
+                      e.target.value
+                    )
+                  }
+                  placeholder={phonePlaceholder}
+                  autoComplete={attendeeIndex === 0 ? 'tel' : 'off'}
+                  maxLength="16"
+                  aria-invalid={Boolean(attendeeErrors.phone_number)}
+                  aria-describedby={`${fieldIdPrefix}-phone-number-error`}
+                />
+                {attendeeErrors.phone_number && (
+                  <span
+                    className="field-error"
+                    id={`${fieldIdPrefix}-phone-number-error`}
+                    role="alert"
+                  >
+                    {attendeeErrors.phone_number}
+                  </span>
+                )}
+              </label>
+            </section>
+          );
+        })}
+
+        <div className="attendee-ticket-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={attendeeDetailsList.length >= resolvedMaxTicketsPerBooking}
+            onClick={addAttendeeTicket}
+          >
+            {t('booking.addTicket')}
+          </button>
+          <p className="muted">
+            {t('booking.maxTicketsNote', { max: resolvedMaxTicketsPerBooking })}
+          </p>
+        </div>
+
+        <p className="muted">
+          {t('booking.combinedTotal', {
+            count: attendeeDetailsList.length,
+            currency,
+            amount: formatLocalPrice(combinedLocalTotal),
+          })}
+        </p>
 
         <div className="method-list" role="radiogroup" aria-label={t('booking.paymentMethod')}>
           {paymentMethods.map((paymentMethodOption) => {

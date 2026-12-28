@@ -17,6 +17,12 @@ export function usePaymentOverviewPolling({ paymentPublicToken }) {
   const [loadError, setLoadError] = useState(null);
 
   const bookingRecord = paymentOverview?.booking ?? null;
+  const bookingRecords =
+    Array.isArray(paymentOverview?.bookings) && paymentOverview.bookings.length > 0
+      ? paymentOverview.bookings
+      : bookingRecord
+        ? [bookingRecord]
+        : [];
 
   useEffect(() => {
     let isCancelled = false;
@@ -82,6 +88,7 @@ export function usePaymentOverviewPolling({ paymentPublicToken }) {
   return {
     paymentOverview,
     bookingRecord,
+    bookingRecords,
     loadError,
     refreshPaymentOverview,
     refreshBookingRecord,
