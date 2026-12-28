@@ -13,16 +13,13 @@ export const translations = {
     },
     site: {
       hero: {
-        titleOne: 'Build the future with',
         titleTwo: 'Blockchain',
-        titleLead: 'Build the future',
-        titleConnector: 'with',
+        titleLead: 'Build ',
+        titleConnector: 'your future with',
         subtitle:
-          '{name} is a practical learning experience for founders, operators, and curious builders who want to understand how blockchain is changing business and technology.',
+          '{name} is a practical learning experience for anyone who wants to understand how blockchain is changing business and technology.',
         cta: 'Reserve your seat',
-        secondary: 'Explore agenda',
         viewProgramme: 'View the programme',
-        days: 'Days',
         seats: 'Seats',
         factDate: 'Date',
         factVenue: 'Venue',
@@ -32,19 +29,13 @@ export const translations = {
         passLabel: 'Admission pass',
         passStub: 'Admit one',
         passSerial: 'Serial',
-        raiseCue: 'Raise the next course',
-        raisedCue: 'Your ring is raised',
-        raisedStep: '04',
-        raisedCourse: 'Your seat',
       },
       ledger: {
         label: 'Admission ledger',
-        live: 'Live',
         remaining: 'Seats remaining',
         confirmed: '{count} confirmed',
         held: '{count} held',
         open: '{count} open',
-        soldOut: 'All {capacity} seats are taken',
         reading: 'Reading the ledger…',
         unavailable: 'Live seat availability is momentarily unavailable.',
       },
@@ -52,21 +43,14 @@ export const translations = {
         label: 'Scenes from the masterclass',
         photographAlt: 'Masterclass session photograph {index}',
       },
-      record: {
-        heading: 'The academy in numbers',
-        note: 'A record of the masterclass series to date.',
-      },
-      programme: {
-        session: 'Session',
-      },
       admission: {
         heading: 'Admission',
         regular: 'Regular admission',
-        includesHeading: 'Included with your seat',
+        includesHeading: 'What you will get',
         includes: [
-          'Access to every session on the day',
-          'Workshop content and guided exercises',
-          'The learning materials shared during the masterclass',
+          'All sessions for the day',
+          'A chance to ask questions',
+          'Learning materials used during the masterclass',
         ],
         reserveNote:
           'Your seat is held for {holdMinutes} minutes while you pay. Payment confirms your place immediately.',
@@ -78,67 +62,26 @@ export const translations = {
         supportHeading: 'Still need help?',
         supportNote: 'Write to the event team and we will reply before the session.',
       },
-      closing: {
-        heading: 'Take your seat.',
-        body: 'One day of practical teaching. A limited room of 150. Reserve your place in the next minute.',
-        meta: '28 November 2026 · Dodoma, Tanzania',
-      },
-      about: {
-        sectionTitle: 'About this {name}',
-        heading: 'A vibrant space for learners',
-        bodyOne:
-          'This is a hands-on event built around people who teach from real engagement.',
-        bodyTwo:
-          'Our mission is to make the Blockchain subject approachable and easily understandable.',
-      },
-      highlights: {
-        title: 'A practical learning experience for ambitious builders',
-        intro:
-          '{name} brings together real examples, guided teaching, and strategic insight to help you move from curiosity to confident implementation.',
-        items: [
-          { icon: '01', title: 'Hands-on learning', description: 'Work through real blockchain concepts with step-by-step explanations and practical examples.' },
-          { icon: '02', title: 'Expert guidance', description: 'Learn from practitioners who explain the technology in clear, accessible language.' },
-          { icon: '03', title: 'Career acceleration', description: 'Understand the opportunities, risks, and decisions that matter in today\'s digital economy.' },
-          { icon: '04', title: 'Meaningful networking', description: 'Connect with entrepreneurs, students, and professionals who are building in the same space.' }
-        ]
-      },
       agenda: {
-        title: 'One afternoon, from first principles to practice',
-        intro: 'Seven sessions covering blockchain fundamentals, token utility, security, and a live challenge with the presenters.',
+        title: 'One day, from learning to practice',
+        intro: 'Seven sessions covering blockchain fundamentals, token utility, security, and a live challenge.',
         items: [
-          { time: '2:40–3:10 PM · 30 min', speaker: 'Trizy Magno', title: 'Understanding blockchain', description: 'What blockchain is and is not, how shared records, transparency and verification work, and why blockchain and cryptocurrency are two different concepts.' },
-          { time: '3:10–3:30 PM · 20 min', speaker: 'Trizy Magno', title: 'Exploring opportunities through crypto', description: 'Digital tokens and their common functions, staking and blockchain-based economic participation. Not every blockchain application needs a token, and access does not guarantee profit.' },
-          { time: '3:30–4:10 PM · 40 min', speaker: 'Trizy Magno', title: 'Case study: the INKRYPTUS ecosystem', description: 'The vision behind INKRYPTUS, the wallet ecosystem, the INKY token and how staking and participation work. Token utility does not guarantee investment returns.' },
-          { time: '4:10–4:40 PM · 30 min', speaker: 'Charity Aron', title: 'Security and responsibility', description: 'Custodial and non-custodial wallets, private keys and recovery phrases, phishing and fake apps, device hygiene and transaction verification. Holding your own keys is not automatically safer.' },
+          { time: '2:40–3:10 PM · 30 min', speaker: 'Trizy Magno', title: 'Understanding blockchain', description: 'What blockchain really is, how it works, and the relationship between blockchain and cryptocurrency.' },
+          { time: '3:10–3:30 PM · 20 min', speaker: 'Trizy Magno', title: 'Opportunities through crypto', description: 'Digital tokens and their functions, staking and economic participation through blockchain. Not every blockchain application needs a token, and access does not guarantee profit.' },
+          { time: '3:30–4:10 PM · 40 min', speaker: 'Trizy Magno', title: 'A live example: INKRYPTUS', description: 'The INKRYPTUS vision, its ecosystem, the INKY token and how staking works.' },
+          { time: '4:10–4:40 PM · 30 min', speaker: 'Charity Aron', title: 'Security and responsibility', description: 'The security of your crypto, scams and fake apps, online safety basics.' },
           { time: '4:40–5:00 PM · Q&A', speaker: 'Father Mo', title: 'Open question and answer', description: 'Questions on blockchain, cryptocurrency, the INKRYPTUS ecosystem and digital asset security, moderated by Father Mo.' },
-          { time: '5:00–5:20 PM · Challenge', speaker: 'Charity Aron & Trizy Magno', title: 'Audience challenge and giveaways', description: 'A friendly quiz built from the sessions, with giveaways for participants.' },
-          { time: '5:20–5:30 PM · Closing', speaker: 'Father Mo & presenters', title: 'Closing and group photo', description: 'Final reflections with Father Mo and the presenters, and a group photograph to mark the end of the masterclass.' }
+          { time: '5:00–5:20 PM · Quiz', speaker: 'Charity Aron & Trizy Magno', title: 'Questions and giveaways', description: 'Questions from the sessions, with giveaways for participants.' },
+          { time: '5:20–5:30 PM · Closing', speaker: 'Father Mo & presenters', title: 'Closing and group photo', description: 'Final reflections and a group photo to mark the end of the masterclass.' }
         ]
-      },
-      stats: {
-        items: [
-          { value: '150', label: 'Participants' },
-          { value: '20', label: 'Experts' },
-          { value: '10+', label: 'MasterClass' },
-          { value: '1', label: 'Day' }
-        ]
-      },
-      sponsors: {
-        label: 'Sponsored by',
-        items: ['Inkryptus']
       },
       faq: {
-        title: 'Questions we hear most often',
+        title: 'Frequently asked questions',
         items: [
-          { question: 'How do I register for the event?', answer: 'Use the booking button above to reserve your seat. Once your details are submitted, you can continue to payment and receive your confirmation.' },
-          { question: 'What is included in the ticket?', answer: 'Your ticket includes access to the event sessions, workshop content, and the learning materials shared during the masterclass.' },
+          { question: 'How do I register?', answer: 'Use the reserve seat button above to reserve your seat. Once your details are submitted, you can continue to payment and receive your confirmation.' },
+          { question: 'Can I come with a friend?', answer: 'Yes, you can pay for your friend and come together to the class.' },
           { question: 'Is the event beginner-friendly?', answer: 'Yes. The session is designed to be practical and approachable for people with little or no prior blockchain experience.' },
-          { question: 'Will there be on-site registration?', answer: 'On-site registration is subject to availability. We recommend reserving early to secure your place before the event is full.' }
         ]
-      },
-      newsletter: {
-        sectionTitle: 'Stay Connected',
-        message: 'Subscribe for updates on dates, seating and announcements.',
       },
       footer: {
         heading: 'Stay Connected with Us',
@@ -148,13 +91,10 @@ export const translations = {
         thanks: 'Thanks for subscribing!',
         subscribeCheckbox: 'Yes, subscribe me to your newsletter.',
         contact: 'Contact',
-        addressLine1: '{location}',
-        addressLine2: '{addressLine2}',
         rights: '© {year} {name}. All rights reserved.',
         powered: 'Powered by',
         organiser: 'Presented by DienAcademy',
-        colophon: 'Set in Bodoni Moda, Archivo and DM Mono.',
-        legalHeading: 'Legal',
+        colophon: 'Prepared by DienAcademy.',
         legal: {
           privacy: 'Privacy Policy',
           terms: 'Terms & Conditions',
@@ -390,16 +330,13 @@ export const translations = {
     },
     site: {
       hero: {
-        titleOne: 'Jenga mustakabali kwa',
         titleTwo: 'Blockchain',
-        titleLead: 'Jenga mustakabali',
-        titleConnector: 'kwa',
+        titleLead: 'Jenga ',
+        titleConnector: 'kesho yako na',
         subtitle:
-          '{name} ni mafunzo ya vitendo kwa waanzilishi, watendaji, na wanaotaka kujenga uelewa wa jinsi blockchain inavyobadilisha biashara na teknolojia.',
+          '{name} ni mafunzo ya vitendo kwa yoyote anaetaka kujenga uelewa wa jinsi blockchain inavyobadilisha biashara na teknolojia.',
         cta: 'Hifadhi nafasi yako',
-        secondary: 'Angalia ratiba',
         viewProgramme: 'Tazama ratiba',
-        days: 'Siku',
         seats: 'Nafasi',
         factDate: 'Tarehe',
         factVenue: 'Mahali',
@@ -409,19 +346,13 @@ export const translations = {
         passLabel: 'Karatasi ya kiingilio',
         passStub: 'Ingia mtu mmoja',
         passSerial: 'Namba',
-        raiseCue: 'Onua kozi inayofuata',
-        raisedCue: 'Pete yako imeinuliwa',
-        raisedStep: '04',
-        raisedCourse: 'Nafasi yako',
       },
       ledger: {
         label: 'Daftari la nafasi',
-        live: 'Moja kwa moja',
         remaining: 'Nafasi zilizobaki',
         confirmed: '{count} zimehakikishwa',
         held: '{count} zimehifadhiwa',
         open: '{count} ziko wazi',
-        soldOut: 'Nafasi zote {capacity} zimechukuliwa',
         reading: 'Inasoma daftari…',
         unavailable: 'Taarifa ya nafasi haipatikani kwa muda.',
       },
@@ -429,21 +360,14 @@ export const translations = {
         label: 'Picha kutoka kwenye masterclass',
         photographAlt: 'Picha ya kikao cha masterclass {index}',
       },
-      record: {
-        heading: 'Taaluma kwa nambari',
-        note: 'Kumbukumbu ya mfululizo wa masterclass hadi sasa.',
-      },
-      programme: {
-        session: 'Kipindi',
-      },
       admission: {
         heading: 'Kiingilio',
         regular: 'Kiingilio cha kawaida',
-        includesHeading: 'Kinachojumuishwa na nafasi yako',
+        includesHeading: 'Utakachokipata',
         includes: [
-          'Ufikiaji wa vipindi vyote vya siku',
-          'Maudhui ya warsha na mazoezi yanayoongozwa',
-          'Nyenzo za kujifunzia zilizoshirikiwa wakati wa masterclass',
+          'Vipindi vyote vya siku',
+          'Nafasi ya kuuliza maswali',
+          'Nyenzo za kujifunzia zilizotumiwa wakati wa masterclass',
         ],
         reserveNote:
           'Nafasi yako inahifadhiwa kwa dakika {holdMinutes} huku ukilipa. Malipo huthibitisha nafasi yako mara moja.',
@@ -455,59 +379,26 @@ export const translations = {
         supportHeading: 'Bado unahitaji msaada?',
         supportNote: 'Andikia timu ya tukio na tutakujibu kabla ya kipindi.',
       },
-      closing: {
-        heading: 'Chukua nafasi yako.',
-        body: 'Siku moja ya mafunzo ya vitendo. Chumba kidogo cha watu 150. Hifadhi nafasi yako ndani ya dakika ijayo.',
-        meta: '28 Novemba 2026 · Dodoma, Tanzania',
-      },
-      highlights: {
-        title: 'Mafunzo ya vitendo kwa waanzilishi wenye azma',
-        intro:
-          '{name} inakuja na mifano halisi, maelekezo ya vitendo, na maarifa ya kimkakati ili kukuwezesha kuhamia kutoka kwa udadisi hadi utekelezaji wa kujitolea.',
-        items: [
-          { icon: '01', title: 'Mafunzo ya vitendo', description: 'Fanya mazoezi ya dhana za blockchain kwa hatua kwa hatua na mifano ya matumizi ya kweli.' },
-          { icon: '02', title: 'Mwongozo wa wataalamu', description: 'Jifunze kutoka kwa watendaji wanaoeleza teknolojia kwa lugha ya wazi na inayofikika.' },
-          { icon: '03', title: 'Kuongeza kipato', description: 'Elewa fursa, hatari, na maamuzi yanayoathiri uchumi wa kidijitali wa leo.' },
-          { icon: '04', title: 'Mtandao wa maana', description: 'Ungana na wajasiriamali, wanafunzi, na wataalamu wanaofanya kazi katika eneo sawa.' }
-        ]
-      },
       agenda: {
-        title: 'Mchana mmoja, kutoka misingi hadi vitendo',
-        intro: 'Vipindi saba vinavyohusu misingi ya blockchain, matumizi ya tokeni, usalama, na changamoto ya moja kwa moja na wawasilishaji.',
+        title: 'Siku mmoja, kutoka elimu hadi vitendo',
+        intro: 'Vipindi saba vinavyohusu misingi ya blockchain, matumizi ya tokeni, usalama, na changamoto ya moja kwa moja.',
         items: [
-          { time: '2:40–3:10 PM · dakika 30', speaker: 'Trizy Magno', title: 'Kuelewa blockchain', description: 'Blockchain ni nini na si nini, jinsi kumbukumbu za pamoja, uwazi na uthibitishaji hufanya kazi, na kwa nini blockchain na cryptocurrency ni dhana mbili tofauti.' },
-          { time: '3:10–3:30 PM · dakika 20', speaker: 'Trizy Magno', title: 'Kuchunguza fursa kupitia crypto', description: 'Tokeni za kidijitali na kazi zake, staking na ushiriki wa kiuchumi kupitia blockchain. Si kila matumizi ya blockchain yanahitaji tokeni, na upatikanaji hauhakikishi faida.' },
-          { time: '3:30–4:10 PM · dakika 40', speaker: 'Trizy Magno', title: 'Uchunguzi wa kesi: mfumo wa INKRYPTUS', description: 'Dira ya INKRYPTUS, mfumo wa pochi, tokeni ya INKY na jinsi staking na ushiriki hufanya kazi. Matumizi ya tokeni hayahakikishi faida ya uwekezaji.' },
-          { time: '4:10–4:40 PM · dakika 30', speaker: 'Charity Aron', title: 'Usalama na uwajibikaji', description: 'Pochi zinazosimamiwa na zisizosimamiwa, funguo za faragha na maneno ya kurejesha, utapeli na programu za uongo, usafi wa kifaa na ukaguzi wa miamala. Kukaa na funguo zako si salama zaidi kiotomatiki.' },
-          { time: '4:40–5:00 PM · Maswali', speaker: 'Father Mo', title: 'Maswali na majibu ya wazi', description: 'Maswali kuhusu blockchain, cryptocurrency, mfumo wa INKRYPTUS na usalama wa mali za kidijitali, yakiongozwa na Father Mo.' },
-          { time: '5:00–5:20 PM · Changamoto', speaker: 'Charity Aron & Trizy Magno', title: 'Changamoto kwa hadhira na zawadi', description: 'Mashindano rafiki ya maswali kutoka kwa vipindi, pamoja na zawadi kwa washiriki.' },
-          { time: '5:20–5:30 PM · Kufunga', speaker: 'Father Mo & wawasilishaji', title: 'Kufunga na picha ya pamoja', description: 'Tafakari za mwisho pamoja na Father Mo na wawasilishaji, na picha ya pamoja kuadhimisha mwisho wa masterclass.' }
+          { time: '2:40–3:10 PM · dakika 30', speaker: 'Trizy Magno', title: 'Kuelewa blockchain', description: 'Blockchain ni nini hasa, jinsi inavyofanya kazi, na uhusiano kati ya blockchain na cryptocurrency.' },
+          { time: '3:10–3:30 PM · dakika 20', speaker: 'Trizy Magno', title: 'Fursa kupitia crypto', description: 'Tokeni za kidijitali na kazi zake, staking na ushiriki wa kiuchumi kupitia blockchain. Si kila matumizi ya blockchain yanahitaji tokeni, na upatikanaji hauhakikishi faida.' },
+          { time: '3:30–4:10 PM · dakika 40', speaker: 'Trizy Magno', title: 'Mfano hai: INKRYPTUS', description: 'Dira ya INKRYPTUS, mfumo wake, tokeni ya INKY na jinsi staking inavyofanya kazi.' },
+          { time: '4:10–4:40 PM · dakika 30', speaker: 'Charity Aron', title: 'Usalama na uwajibikaji', description: 'Usalama wa crypto zako, utapeli na programu za uongo, misingi ya usalama wa mtandaoni.' },
+          { time: '4:40–5:00 PM · Maswali', speaker: 'Father Mo', title: 'Maswali na majibu ya wazi', description: 'Maswali kuhusu blockchain, cryptocurrency, mfumo wa INKRYPTUS na usalama wa mali za kidijitali, yakiongozwa na Father Moo.' },
+          { time: '5:00–5:20 PM · Quiz', speaker: 'Charity Aron & Trizy Magno', title: 'Maswali na zawadi', description: 'Maswali kutoka kwa vipindi, pamoja na zawadi kwa washiriki.' },
+          { time: '5:20–5:30 PM · Kufunga', speaker: 'Father Mo & wawasilishaji', title: 'Kufunga na picha ya pamoja', description: 'Tafakari za mwisho na picha ya pamoja kuadhimisha mwisho wa masterclass.' }
         ]
-      },
-      stats: {
-        items: [
-          { value: '150', label: 'Washiriki' },
-          { value: '20', label: 'Wataalamu' },
-          { value: '10+', label: 'MasterClass' },
-          { value: '1', label: 'Siku' }
-        ]
-      },
-      sponsors: {
-        label: 'Imedhaminiwa na',
-        items: ['Inkryptus']
       },
       faq: {
-        title: 'Maswali tunayoambiwa mara nyingi',
+        title: 'Maswali tunayoulizwa mara nyingi',
         items: [
-          { question: 'Naweza kujisajili vipi kwa tukio?', answer: 'Tumia kitufe cha kuhifadhi nafasi kilicho juu ili kuhifadhi sehemu yako. Baada ya kutuma maelezo yako, utaendelea na malipo na kupokea uthibitisho.' },
-          { question: 'Kitu gani kinajumuishwa kwenye tikiti?', answer: 'Tikiti yako inajumuisha ufikiaji wa vipindi vya tukio, mafunzo ya warsha, na nyenzo za kujifunzia zilizoshirikiwa wakati wa masterclass.' },
+          { question: 'Nawezaje kujisajili?', answer: 'Tumia kitufe cha kuhifadhi nafasi kilicho juu ili kuhifadhi siti yako. Baada ya kutuma taarifa zako, utaendelea na malipo na kupokea uthibitisho.' },
+          { question: 'Je naweza kuja na rafiki?', answer: 'Ndio, unaweza kumlipia rafiki yako na ukaja nae kwenye darasa' },
           { question: 'Je, tukio ni la wanaoanza?', answer: 'Ndiyo. Tukio hili limetengenezwa kuwa la vitendo na la kueleweka kwa watu wenye uelewa mdogo wa blockchain.' },
-          { question: 'Je, kutakuwa na usajili kwenye tovuti?', answer: 'Usajili kwenye tovuti unategemea upatikanaji. Tunapendekeza kujiandikisha mapema ili uhakikishe sehemu yako kabla ya tukio kujazwa.' }
         ]
-      },
-      newsletter: {
-        sectionTitle: 'Endelea Kuwa Karibu',
-        message: 'Jiandikishe kwa taarifa za tarehe, nafasi na matangazo.',
       },
       footer: {
         heading: 'Kuwa Karibu Nasi',
@@ -517,13 +408,10 @@ export const translations = {
         thanks: 'Asante kwa kujiandikisha!',
         subscribeCheckbox: 'Ndiyo, niandikishe kwa jarida lako.',
         contact: 'Wasiliana',
-        addressLine1: '{location}',
-        addressLine2: '{addressLine2}',
         rights: '© {year} {name}. Haki zote zimehifadhiwa.',
         powered: 'Inaendeshwa na',
         organiser: 'Inawasilishwa na DienAcademy',
-        colophon: 'Imeandaliwa kwa Bodoni Moda, Archivo na DM Mono.',
-        legalHeading: 'Sheria',
+        colophon: 'Imeandaliwa na DienAcademy.',
         legal: {
           privacy: 'Sera ya Faragha',
           terms: 'Masharti na Vigezo',
@@ -548,11 +436,11 @@ export const translations = {
       formHeading: 'Weka maelezo yako ili kuhifadhi nafasi',
       attendeeHeading: 'Maelezo ya mshiriki',
       summaryHeading: 'Muhtasari wa oda',
-      ticketLabel: 'Tikiti {number}',
-      addTicket: 'Ongeza tikiti nyingine',
-      removeTicket: 'Ondoa tikiti',
-      maxTicketsNote: 'Hadi tikiti {max} kwa booking moja.',
-      combinedTotal: 'Jumla kwa tikiti {count}: {currency} {amount}',
+      ticketLabel: 'Tiketi {number}',
+      addTicket: 'Ongeza tiketi nyingine',
+      removeTicket: 'Ondoa tiketi',
+      maxTicketsNote: 'Hadi tiketi {max} kwa booking moja.',
+      combinedTotal: 'Jumla kwa tiketi {count}: {currency} {amount}',
       fullName: 'Jina kamili',
       phoneNumber: 'Namba ya simu',
       email: 'Barua pepe',
@@ -570,8 +458,8 @@ export const translations = {
         invalidPhone: 'Tafadhali weka namba sahihi ya simu',
         nameTooShort: 'Jina lazima liwe na angalau herufi 2',
         nameTooLong: 'Jina lazima lisiwe zaidi ya herufi 120',
-        maxTickets: 'Unaweza kuweka hadi tikiti {max} kwa mara moja.',
-        soldOut: 'Samahani, tikiti zimeisha.',
+        maxTickets: 'Unaweza kuweka hadi tiketi {max} kwa mara moja.',
+        soldOut: 'Samahani, tiketi zimeisha.',
         generic: 'Kuna tatizo. Tafadhali jaribu tena.',
         turnstileRequired: 'Tafadhali kamilisha ukaguzi wa usalama ili kuendelea.',
         turnstileFailed: 'Ukaguzi wa usalama haukuweza kuthibitishwa. Tafadhali jaribu tena.',
@@ -582,17 +470,17 @@ export const translations = {
     lookup: {
       title: 'Tafuta booking yako',
       description:
-        'Weka namba ya kumbukumbu ya booking, barua pepe uliyotumia kujiandikisha, au namba ya simu yako ili kuona hali ya booking na kupakua tikiti yako.',
+        'Weka namba ya kumbukumbu ya booking, barua pepe uliyotumia kujiandikisha, au namba ya simu yako ili kuona hali ya booking na kupakua tiketi yako.',
       searchLabel: 'Namba ya kumbukumbu, barua pepe, au namba ya simu',
       searchPlaceholder: 'mf. ABC123, mshiriki@example.com, +255712345678',
       search: 'Tafuta',
       bookingStatusLabel: 'Hali ya booking',
       paymentStatusLabel: 'Hali ya malipo',
       noPayment: 'Malipo hayajaanza',
-      downloadTicket: 'Pakua tikiti yako',
-      ticketDownloaded: 'Tikiti imepakuliwa.',
+      downloadTicket: 'Pakua tiketi yako',
+      ticketDownloaded: 'tiketi imepakuliwa.',
       ticketReadyNote:
-        'Nafasi yako imethibitishwa. Pakua tikiti yako sasa, au rudi kwenye ukurasa huu na namba yako ya kumbukumbu wakati wowote.',
+        'Nafasi yako imethibitishwa. Pakua tiketi yako sasa, au rudi kwenye ukurasa huu na namba yako ya kumbukumbu wakati wowote.',
       payNow: 'Endelea na malipo',
       noActionAvailable:
         'Booking hii haina hatua inayopatikana. Wasiliana na timu ya usaidizi.',
@@ -615,7 +503,7 @@ export const translations = {
           'Hakuna booking inayolingana na namba ya kumbukumbu, barua pepe, au namba ya simu hiyo.',
         multipleMatches:
           'Booking zaidi ya moja zinalingana na utafutaji huo. Ongeza maelezo zaidi au tumia namba ya kumbukumbu.',
-        downloadFailed: 'Tikiti haikuweza kupakuliwa. Tafadhali jaribu tena.',
+        downloadFailed: 'Tiketi haikuweza kupakuliwa. Tafadhali jaribu tena.',
         paymentMethodRequired: 'Chagua njia ya malipo ili kuendelea.',
         soldOut: 'Tukio limejaa, hivyo booking hii haiwezi kufufuliwa.',
         cannotPayCurrentStatus: 'Booking hii haiwezi kulipwa tena kutoka hapa.',
@@ -625,11 +513,11 @@ export const translations = {
     payment: {
       title: 'Malipo',
       confirmedNotice:
-        'Malipo yako yamethibitishwa. Tikiti yako imetumwa kwa barua pepe — angalia inbox na spam.',
+        'Malipo yako yamethibitishwa. Tiketi yako imetumwa kwa barua pepe — angalia inbox na spam.',
       timeRemaining: 'Muda uliobaki wa kulipa',
       attendeeLabel: 'Mshiriki',
       bookingReferenceLabel: 'Namba ya kumbukumbu',
-      ticketsLabel: 'Tikiti zako',
+      ticketsLabel: 'Tiketi zako',
       instantPayment: 'Malipo ya Papo Hapo',
       usdt: '{crypto} kwenye {network} (Crypto)',
       comingSoon: 'Inakuja hivi karibuni',
@@ -650,11 +538,11 @@ export const translations = {
       lipaNambaCopyFailed:
         'Imeshindikana kunakili namba ya Lipa Namba. Tafadhali inakili mwenyewe.',
       automaticCheck:
-        'Baada ya uhamisho wako kuthibitishwa, tikiti yako itatumwa kwa barua pepe ndani ya saa moja. Unaweza kufunga ukurasa huu.',
+        'Baada ya uhamisho wako kuthibitishwa, tiketi yako itatumwa kwa barua pepe ndani ya saa moja. Unaweza kufunga ukurasa huu.',
       depositQrAlt: 'QR code yenye anwani ya pochi ya malipo',
       lipanamba: 'Lipa Namba (Malipo kwa Simu)',
       lipanambaInstructions:
-        'Lipa {price} {currency} kwa Lipa Namba {lipaNambaNumber} ({lipaNambaAccountName}), kisha gusa Thibitisha malipo ili upload risiti. Timu yetu itakagua risiti na kutumia tikiti yako kwa barua pepe ndani ya saa moja.',
+        'Lipa {price} {currency} kwa Lipa Namba {lipaNambaNumber} ({lipaNambaAccountName}), kisha gusa Thibitisha malipo ili upload risiti. Timu yetu itakagua risiti na kutumia tiketi yako kwa barua pepe ndani ya saa moja.',
       lipanambaNumberLabel: 'Namba ya Lipa Namba',
       lipanambaAccountLabel: 'Jina la akaunti',
       lipanambaAmountLabel: 'Kiasi cha kulipa',
@@ -667,7 +555,7 @@ export const translations = {
       lipanambaUploadingReceipt: 'Ina-upload risiti...',
       lipanambaReceiptMissing: 'Chagua faili ya risiti kabla ya upload.',
       lipanambaReceiptAwaitingReview:
-        'Risiti yako imepokelewa. Timu yetu itaikagua na kutumia tikiti yako kwa barua pepe ndani ya saa moja. Unaweza kufunga ukurasa huu.',
+        'Risiti yako imepokelewa. Timu yetu itaikagua na kutumia tiketi yako kwa barua pepe ndani ya saa moja. Unaweza kufunga ukurasa huu.',
       lipanambaReceiptRejected:
         'Risiti ya awali haikukubaliwa. Tafadhali upload risiti iliyo wazi ya malipo.',
       lipanambaSeatHoldUnavailable:
@@ -684,11 +572,11 @@ export const translations = {
       blockchainTransferObserved:
         'Tumeona uhamisho wa {amount} {crypto} na tunasubiri uthibitisho wake.',
       confirmedTicketNote:
-        'Nafasi yako imethibitishwa. Pakua tikiti yako sasa, au angalia inbox yako.',
+        'Nafasi yako imethibitishwa. Pakua tiketi yako sasa, au angalia inbox yako.',
       ticketNotReadyYet:
-        'Malipo yako yamethibitishwa. Tikiti yako itaonekana hapa mara nafasi inapothibitishwa — onyesha upya baada ya muda mfupi.',
-      downloadTicket: 'Pakua tikiti yako',
-      downloadTicketFailed: 'Tikiti haikuweza kupakuliwa. Tafadhali jaribu tena.',
+        'Malipo yako yamethibitishwa. Tiketi yako itaonekana hapa mara nafasi inapothibitishwa — onyesha upya baada ya muda mfupi.',
+      downloadTicket: 'Pakua tiketi yako',
+      downloadTicketFailed: 'Tiketi haikuweza kupakuliwa. Tafadhali jaribu tena.',
       backToPaymentInstructions: 'Rudi kwenye maelekezo ya malipo',
       bookAgain: 'Book tena',
       paymentFailed: 'Malipo haya hayakukamilika. Tafadhali book tena.',
@@ -702,14 +590,14 @@ export const translations = {
       notConfirmedMessage:
         'Booking hii haijathibitishwa. Fungua utafutaji wa booking kuangalia hali yake au endelea na malipo.',
       checkGlyph: '✓',
-      message: 'Nafasi yako imehifadhiwa na tikiti yako inatayarishwa.',
+      message: 'Nafasi yako imehifadhiwa na tiketi yako inatayarishwa.',
       reference: 'Namba ya kumbukumbu',
       attendee: 'Mshiriki',
-      downloading: 'Inatayarisha tikiti yako…',
-      downloadTicket: 'Pakua tikiti yako',
-      downloadFailed: 'Imeshindikana kupakua tikiti. Tafadhali jaribu tena.',
+      downloading: 'Inatayarisha tiketi yako…',
+      downloadTicket: 'Pakua tiketi yako',
+      downloadFailed: 'Imeshindikana kupakua tiketi. Tafadhali jaribu tena.',
       ticketNote:
-        'Tikiti yako yenye QR code iko tayari hapa chini. Hifadhi namba yako ya kumbukumbu ili kuipata tena.',
+        'Tiketi yako yenye QR code iko tayari hapa chini. Hifadhi namba yako ya kumbukumbu ili kuipata tena.',
       supportHeading: 'Unahitaji msaada?',
       supportText: 'Wasiliana na timu ya usaidizi kuhusu booking yako.',
       findBooking: 'Tafuta booking hii baadaye',
@@ -727,7 +615,7 @@ export const translations = {
       creatingBooking: 'Inahifadhi nafasi yako…',
       searchingBooking: 'Inatafuta kwenye daftari…',
       preparingPayment: 'Inaandaa malipo…',
-      downloadingTicket: 'Inatayarisha tikiti yako…',
+      downloadingTicket: 'Inatayarisha tiketi yako…',
       uploadingReceipt: 'Ina-upload risiti…',
       subscribing: 'Inaongeza jina lako…',
       loadingAttendee: 'Inasoma taarifa ya mshiriki…',

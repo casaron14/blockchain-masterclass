@@ -31,8 +31,6 @@ export default function MasterHomePage() {
     supportPhone,
   } = eventConfig;
 
-  const statItems = getTranslation(language, 'site.stats.items');
-  const highlightItems = getTranslation(language, 'site.highlights.items');
   const agendaItems = getTranslation(language, 'site.agenda.items');
   const faqItems = getTranslation(language, 'site.faq.items');
   const inclusionItems = getTranslation(language, 'site.admission.includes');
@@ -62,6 +60,26 @@ export default function MasterHomePage() {
 
             <p className="hero-plate__lede">{t('site.hero.subtitle', { name })}</p>
 
+            <dl className="hero-plate__facts">
+              <div className="hero-plate__fact">
+                <dt>{t('site.hero.factDate')}</dt>
+                <dd>{dateLabel}</dd>
+              </div>
+              <div className="hero-plate__fact">
+                <dt>{t('site.hero.factVenue')}</dt>
+                <dd>{location}</dd>
+              </div>
+              <div className="hero-plate__fact hero-plate__fact--admission">
+                <dt>{t('site.hero.factAdmission')}</dt>
+                <dd>
+                  <span className="hero-plate__fact-currency">{currency}</span>{' '}
+                  <span className="hero-plate__fact-price">
+                    {formatLocalPrice(ticketPrice)}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+
             <div className="hero-plate__actions">
               <Link href={buildBookingPageUrl()} className="button button--paper">
                 {t('site.hero.cta')}
@@ -70,23 +88,6 @@ export default function MasterHomePage() {
                 {t('site.hero.viewProgramme')}
               </a>
             </div>
-
-            <dl className="hero-plate__facts">
-              <div>
-                <dt>{t('site.hero.factDate')}</dt>
-                <dd>{dateLabel}</dd>
-              </div>
-              <div>
-                <dt>{t('site.hero.factVenue')}</dt>
-                <dd>{location}</dd>
-              </div>
-              <div>
-                <dt>{t('site.hero.factAdmission')}</dt>
-                <dd>
-                  {currency} {formatLocalPrice(ticketPrice)}
-                </dd>
-              </div>
-            </dl>
           </div>
         </div>
       </section>
@@ -118,46 +119,6 @@ export default function MasterHomePage() {
                 </li>
               ))}
           </ol>
-        </div>
-      </section>
-
-      <section className="record-band" aria-labelledby="recordBandHeading">
-        <div className="shell record-band__inner">
-          <div className="record-band__heading-group">
-            <h2 className="record-band__heading" id="recordBandHeading">
-              {t('site.record.heading')}
-            </h2>
-            <p className="record-band__note">{t('site.record.note')}</p>
-          </div>
-
-          <dl className="record-strip">
-            {Array.isArray(statItems) &&
-              statItems.map((statItem) => (
-                <div className="record-strip__item" key={statItem.label}>
-                  <dd className="record-strip__figure">{statItem.value}</dd>
-                  <dt className="record-strip__label">{statItem.label}</dt>
-                </div>
-              ))}
-          </dl>
-        </div>
-      </section>
-
-      <section className="section section--tint" id="method">
-        <div className="shell method-layout">
-          <div className="method-statement">
-            <h2 className="display-heading">{t('site.highlights.title')}</h2>
-            <p className="lede">{t('site.highlights.intro', { name })}</p>
-          </div>
-
-          <div className="method-index">
-            {Array.isArray(highlightItems) &&
-              highlightItems.map((highlightItem) => (
-                <article className="method-entry" key={highlightItem.title}>
-                  <h3 className="method-entry__title">{highlightItem.title}</h3>
-                  <p className="method-entry__description">{highlightItem.description}</p>
-                </article>
-              ))}
-          </div>
         </div>
       </section>
 
@@ -281,21 +242,6 @@ export default function MasterHomePage() {
         </div>
       </section>
 
-      <section className="closing-plate">
-        <div className="shell closing-plate__inner">
-          <div className="closing-plate__copy">
-            <h2 className="closing-plate__title">{t('site.closing.heading')}</h2>
-            <p className="closing-plate__body">{t('site.closing.body')}</p>
-          </div>
-
-          <div className="closing-plate__action">
-            <Link href={buildBookingPageUrl()} className="button button--paper">
-              {t('site.hero.cta')}
-            </Link>
-            <p className="closing-plate__meta">{t('site.closing.meta')}</p>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }
